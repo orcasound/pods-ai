@@ -55,7 +55,7 @@ def process_wav_files(wav_root: Path, png_root: Path, skip_existing: bool = True
     
     print(f"Found {len(wav_files)} .wav file(s) to process")
     
-    num_processed = 0
+    processed_count = 0
     skipped_count = 0
     error_count = 0
     
@@ -73,13 +73,13 @@ def process_wav_files(wav_root: Path, png_root: Path, skip_existing: bool = True
             print(f"Processing: {wav_path}")
             spec_path = spectrogram_visualizer.write_spectrogram(wav_path, output_path=png_path)
             print(f"  -> Created spectrogram: {spec_path}")
-            num_processed += 1
+            processed_count += 1
         except Exception as e:
             print(f"  -> ERROR processing {wav_path}: {type(e).__name__}: {str(e)}")
             error_count += 1
     
     print(f"\n=== Summary ===")
-    print(f"Processed: {num_processed}")
+    print(f"Processed: {processed_count}")
     print(f"Skipped: {skipped_count}")
     print(f"Errors: {error_count}")
 
