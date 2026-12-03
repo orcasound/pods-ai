@@ -268,6 +268,8 @@ def get_model_inference(model_path: Optional[str] = None, model_type: str = "pod
                 "Train a model first using train_podsai_model.py or specify a Hub model."
             )
 
+        # Lazy import to avoid circular dependency.
+        # If the provided model_path is an ONNX file, use the ONNX Runtime wrapper.
         if isinstance(model_path, str) and model_path.lower().endswith('.onnx'):
             from podsai_onnx_inference import get_podsai_onnx_inference
             feature_extractor = kwargs.pop('feature_extractor', None)
