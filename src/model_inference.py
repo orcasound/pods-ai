@@ -260,7 +260,7 @@ def get_model_inference(model_path: Optional[str] = None, model_type: str = "pod
     """Create a model inference instance for PODS-AI, OrcaHello, or tests."""
     if model_type == "dummy":
         return DummyModelInference(model_path)
-    if model_type == "podsai":
+    elif model_type == "podsai":
         # PODS-AI models require explicit model path (no fallback to base model).
         # The base model lacks id2label/label2id config required by PodsAIInference.
         if model_path is None:
@@ -282,6 +282,7 @@ def get_model_inference(model_path: Optional[str] = None, model_type: str = "pod
             )
 
         from podsai_inference import get_podsai_inference
+
         return get_podsai_inference(model_path, **kwargs)
     elif model_type == "orcahello":
         # OrcaHello SRKW detector using new inference pipeline.
