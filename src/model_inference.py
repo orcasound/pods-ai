@@ -261,6 +261,8 @@ def get_model_inference(model_path: Optional[str] = None, model_type: str = "pod
     if model_type == "dummy":
         return DummyModelInference(model_path)
     if model_type == "podsai":
+        # PODS-AI models require explicit model path (no fallback to base model).
+        # The base model lacks id2label/label2id config required by PodsAIInference.
         if model_path is None:
             raise ValueError(
                 "model_path is required for podsai model type. "
@@ -281,13 +283,16 @@ def get_model_inference(model_path: Optional[str] = None, model_type: str = "pod
 
         from podsai_inference import get_podsai_inference
         return get_podsai_inference(model_path, **kwargs)
-    if model_type == "orcahello":
+    elif model_type == "orcahello":
+        # OrcaHello SRKW detector using new inference pipeline.
+        # Defaults to orcasound/orcahello-srkw-detector-v1 on HuggingFace Hub.
         from orcahello_inference import get_orcahello_srkw_inference
 
         if model_path is None:
             from orcahello_inference import OrcaHelloSRKWInference
             model_path = OrcaHelloSRKWInference.DEFAULT_MODEL_PATH
 
+        # Filter kwargs to only include parameters supported by OrcaHelloSRKWInference.
         orcahello_kwargs = {
             key: value for key, value in kwargs.items()
             if key in ("config", "model_revision")
