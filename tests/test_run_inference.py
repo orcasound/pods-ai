@@ -1026,12 +1026,41 @@ class TestMainCLI:
         """main() returns exit code 1 when run_inference raises ValueError."""
         wav_path = _make_wav()
         try:
-            # Calling with an unknown model type should raise ValueError.
-            with patch("sys.argv", ["run_inference.py", wav_path, "--model", "unknown_model"]):
+            with patch("sys.argv", ["run_inference.py", wav_path]), \
+                 patch("run_inference.run_inference", side_effect=ValueError("invalid input")):
                 from run_inference import main
                 assert main() == 1
         finally:
             Path(wav_path).unlink(missing_ok=True)
+
+    def test_invalid_model_is_rejected_before_download(self, capsys):
+        """Unsupported models must not trigger audio acquisition."""
+        with patch("sys.argv", [
+            "run_inference.py", "--node-name", "rpi_sunset_bay",
+            "--start-timestamp-utc", "2025-01-15T20:29:00Z",
+            "--model", "unknown_model",
+        ]), patch("run_inference.download_audio_from_start_utc") as download:
+            from run_inference import main
+            with pytest.raises(SystemExit) as exc:
+                main()
+            assert exc.value.code == 2
+            assert "invalid choice" in capsys.readouterr().err
+            download.assert_not_called()
+
+    @pytest.mark.parametrize(
+        ("model_args", "expected"), [([], "podsai"), (["--model", "podsai"], "podsai"),
+                                     (["--model", "orcahello"], "orcahello")]
+    )
+    def test_supported_models_reach_inference(self, tmp_path, model_args, expected):
+        """The default and both explicit model selections reach inference."""
+        wav_path = tmp_path / "input.wav"
+        wav_path.touch()
+        with patch("sys.argv", ["run_inference.py", str(wav_path), *model_args]), \
+             patch("run_inference.run_inference", return_value={}) as inference, \
+             patch("run_inference.print_results"):
+            from run_inference import main
+            assert main() == 0
+            assert inference.call_args.kwargs["model_type"] == expected
 
     def test_print_results_output_contains_class_names(self, capsys):
         """print_results() writes class names to stdout."""

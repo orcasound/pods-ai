@@ -468,6 +468,7 @@ def main() -> int:
     parser.add_argument(
         "--model",
         default="podsai",
+        choices=("podsai", "orcahello"),
         help=(
             "Model type to use (default: podsai). "
             "podsai: 8-class model (water, resident, transient, humpback, vessel, jingle, human, bird). "
