@@ -1289,13 +1289,21 @@ class TestIntegrationWithRealModels:
 
     # Parametrized CLI integration tests.
     @pytest.mark.parametrize("label,wav_file,model_type,model_path_fixture", [
+        ("resident", "rpi-sunset-bay_2026_01_08_01_52_41_PST.wav", "orcahello", "orcahello_model_path"),
         ("resident", "rpi-sunset-bay_2026_01_08_01_52_41_PST.wav", "podsai", "podsai_model_path"),
+        ("transient", "rpi-orcasound-lab_2024_12_29_13_37_25_PST.wav", "orcahello", "orcahello_model_path"),
         ("transient", "rpi-orcasound-lab_2024_12_29_13_37_25_PST.wav", "podsai", "podsai_model_path"),
+        ("humpback", "rpi-orcasound-lab_2023_10_28_08_08_05_PST.wav", "orcahello", "orcahello_model_path"),
         ("humpback", "rpi-orcasound-lab_2023_10_28_08_08_05_PST.wav", "podsai", "podsai_model_path"),
+        ("vessel", "rpi-orcasound-lab_2025_11_30_12_53_56_PST.wav", "orcahello", "orcahello_model_path"),
         ("vessel", "rpi-orcasound-lab_2025_11_30_12_53_56_PST.wav", "podsai", "podsai_model_path"),
+        ("water", "rpi-andrews-bay_2026_08_30_02_22_54_PST.wav", "orcahello", "orcahello_model_path"),
         ("water", "rpi-andrews-bay_2026_08_30_02_22_54_PST.wav", "podsai", "podsai_model_path"),
+        ("human", "rpi-sunset-bay_2024_07_19_12_50_10_PST.wav", "orcahello", "orcahello_model_path"),
         ("human", "rpi-sunset-bay_2024_07_19_12_50_10_PST.wav", "podsai", "podsai_model_path"),
+        ("jingle", "rpi-bush-point_2026_07_19_09_54_50_PST.wav", "orcahello", "orcahello_model_path"),
         ("jingle", "rpi-bush-point_2026_07_19_09_54_50_PST.wav", "podsai", "podsai_model_path"),
+        ("bird", "rpi-port-townsend_2026_08_07_10_05_51_PDT.wav", "orcahello", "orcahello_model_path"),
         ("bird", "rpi-port-townsend_2026_08_07_10_05_51_PDT.wav", "podsai", "podsai_model_path"),
     ])
     def test_cli_integration(
