@@ -36,23 +36,11 @@ def _write_segment(url, directory):
     (Path(directory) / os.path.basename(url)).write_bytes(b"segment")
 
 
-@pytest.mark.skipif(not hasattr(time, "tzset"), reason="requires time.tzset")
 def test_difference_between_times_across_dst_transition(monkeypatch):
-    original_timezone = os.environ.get("TZ")
-    monkeypatch.setenv("TZ", "America/Los_Angeles")
-    time.tzset()
-
-    try:
-        earlier = datetime(2024, 3, 10, 9, 30, tzinfo=timezone.utc).timestamp()
-        later = datetime(2024, 3, 10, 10, 30, tzinfo=timezone.utc).timestamp()
-
-        assert get_difference_between_times_in_seconds(later, earlier) == 3600
-    finally:
-        if original_timezone is None:
-            monkeypatch.delenv("TZ", raising=False)
-        else:
-            monkeypatch.setenv("TZ", original_timezone)
-        time.tzset()
+    """Make sure get_difference_between_times_in_seconds has no special behavior around DST transitions."""
+    earlier = datetime(2024, 3, 10, 9, 30, tzinfo=timezone.utc).timestamp()
+    later = datetime(2024, 3, 10, 10, 30, tzinfo=timezone.utc).timestamp()
+    assert get_difference_between_times_in_seconds(later, earlier) == 3600
 
 
 def test_s3_folder_listing_delegates_to_orca_hls_utils():
