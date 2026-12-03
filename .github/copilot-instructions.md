@@ -11,9 +11,11 @@ pods-ai/
 ├── .github/
 │   ├── copilot-instructions.md   # This file
 │   ├── dependabot.yml            # Dependabot updates for GitHub Actions
+│   ├── mlc_config.json           # Markdown link check settings
 │   ├── renovate.json             # Renovate configuration
 │   └── workflows/
 │       ├── check_csv.yml                          # CI: regenerates and validates detections.csv
+│       ├── check-markdown-links.yml               # CI: checks Markdown files for broken links
 │       ├── generate_model_comparison.yml           # Regenerates model comparison and README.md
 │       ├── LiveInferenceSystem.yaml               # CI: build and smoke-test the Docker container
 │       ├── LiveInferenceSystem-deploy.yaml        # CD: push container image to ACR on tag
@@ -85,7 +87,12 @@ pods-ai/
 ## Coding Conventions
 
 Follow the coding conventions documented in [CONTRIBUTING.md](../CONTRIBUTING.md).
-When reviewing code, ensure it follows those coding conventions.
+
+During pull request review:
+
+- Check for violations of the rules documented in [CONTRIBUTING.md](../CONTRIBUTING.md).
+- Leave a review comment on the first violation you detect in each file.
+- Treat these conventions as required, not optional.
 
 ## pods-ai Pipeline
 

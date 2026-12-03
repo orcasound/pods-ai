@@ -20,6 +20,7 @@ python src/compare_models.py [options]
 | Option | Description |
 | --- | --- |
 | `--wav-dir PATH` | Root directory of category subdirectories. Default: `output/testing-wav`. |
+| `--dataset-metadata JSON_PATH` | Optional JSON sidecar containing `git_tag`. The default test set looks for `output/csv/testing_60s_samples.metadata.json` under the source repository; custom WAV directories look for `dataset.metadata.json` inside the WAV directory. Relative explicit paths are resolved from the current working directory. |
 | `--models MODEL_LIST` | Comma-separated built-in names. Include `custom` to evaluate the custom PODS-AI model. Default: `orcahello,oldpodsai,podsai`. |
 | `--custom-model-path PATH_OR_HF_ID` | Local custom model file/directory, PODS-AI-compatible ONNX file, or Hugging Face repository ID. Required when `custom` is in `--models`; supplying it without `custom` adds `custom` automatically. |
 | `--custom-model-revision REVISION` | Optional revision for a custom Hugging Face model. Ignored for local paths. |
@@ -43,6 +44,25 @@ Unknown names cause an error before model loading. The WAV directory must
 exist and contain at least one category WAV file. Supported background
 categories include `other`, `abiotic`, `water`, `vessel`, `jingle`, `human`,
 and `bird`.
+
+Each run prints `dataset_version` in its log and comparison summary. The
+version source is unambiguous: a present JSON sidecar must contain a valid
+`git_tag`, otherwise an exact `TestingDataset.vMAJOR.MINOR.PATCH` tag on the
+checked-out repository `HEAD` is used when the WAV directory is the repository
+test set. If neither source exists, the result is `unversioned` with no tag.
+CSV manifests are sample lists only and never declare dataset versions.
+
+Use the exact `TestingDataset.vMAJOR.MINOR.PATCH` tag form. The sidecar tag
+automatically exposes the corresponding `vMAJOR.MINOR.PATCH` value as
+`dataset_version`. The sidecar contains only the `git_tag` field.
+
+Example sidecar:
+
+```json
+{
+  "git_tag": "TestingDataset.v1.0.0"
+}
+```
 
 ## Custom model specification
 
