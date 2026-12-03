@@ -39,8 +39,6 @@ pods-ai/
 ├── LICENSE
 ├── README.md                     # User and contributor documentation
 ├── README.md.template            # README source with a model comparison placeholder
-├── patch_fastai_audio.bat        # Windows helper for fastai_audio compatibility
-├── patch_fastai_audio.sh         # Shell helper for fastai_audio compatibility
 ├── pods-ai.pyproj                # Visual Studio Python project metadata
 ├── pods-ai.sln                   # Visual Studio solution
 ├── requirements.txt
