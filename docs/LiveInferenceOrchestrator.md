@@ -84,7 +84,7 @@ The timestamp correction implementation follows the architecture described in th
 
 ## Example Configuration
 
-Similar to [aifororcas-livesystem config files](https://github.com/orcasound/aifororcas-livesystem/blob/main/InferenceSystem/config/Test/Positive/FastAI_DateRangeHLS_AndrewsBay.yml):
+Example PODS-AI inference configuration:
 
 ```yaml
 model_hf_repo_id: "davethaler/whale-call-detector"

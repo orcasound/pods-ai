@@ -10,11 +10,11 @@ import sys
 import time
 import uuid
 from datetime import datetime, timezone
-from pathlib import Path
 from typing import Any, Optional
 import requests
 
 from model_inference import get_model_inference
+from orca_hls import get_date_range_stream
 from pytz import timezone as pytz_tz
 from run_inference import build_tags_list
 
@@ -293,23 +293,11 @@ def setup_azure_clients(orch_config: dict[str, Any]) -> tuple[Any, Any]:
     return blob_service_client, cosmos_client
 
 
-def build_orcasound_client(orch_config: dict[str, Any]) -> Any:
-    """Return an OrcasoundHLSClient from orch_config."""
-    external_src = (
-        Path(__file__).resolve().parents[1]
-        / "external"
-        / "orcahello"
-        / "InferenceSystem"
-        / "src"
-    )
-    if external_src.exists() and str(external_src) not in sys.path:
-        sys.path.insert(0, str(external_src))
-
-    from orcasound_hls import OrcasoundHLSClient
-
-    return OrcasoundHLSClient(
-        bucket=ORCASOUND_S3_BUCKET,
-        hydrophone_id=orch_config["hls_hydrophone_id"],
+def build_orcasound_stream_base(orch_config: dict[str, Any]) -> str:
+    """Return the HLS stream URL for the configured hydrophone."""
+    return (
+        f"https://s3-us-west-2.amazonaws.com/{ORCASOUND_S3_BUCKET}/"
+        f"{orch_config['hls_hydrophone_id']}"
     )
 
 
@@ -395,32 +383,21 @@ def count_positive_segments(
     return count
 
 
-def _process_segment(
-    segment: Any,
+def _process_clip(
+    clip_path: str,
+    start_timestamp: str,
     model: Any,
     orch_config: dict[str, Any],
     blob_service_client: Any,
     cosmos_client: Any,
     logger: logging.Logger,
     model_id: str,
-    local_dir: str,
 ) -> None:
-    """Process a single HLS segment: download, inference, optional upload."""
+    """Process a downloaded HLS clip: inference and optional upload."""
     hls_hydrophone_id = orch_config["hls_hydrophone_id"]
 
-    logger.info(
-        f"Segment: folder={segment.folder_epoch}, "
-        f"indices=[{segment.start_index}:{segment.end_index}), "
-        f"start={segment.start_iso}, duration={segment.duration_s:.1f}s"
-    )
-
-    try:
-        clip_path = segment.download_as_wav(local_dir)
-    except Exception as e:
-        logger.warning(f"Failed to download segment: {e}")
-        return
-
-    start_timestamp = segment.start_iso
+    clip_datetime = datetime.strptime(start_timestamp, "%Y_%m_%d_%H_%M_%S")
+    start_timestamp = clip_datetime.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     result = model.predict(
         clip_path,
         segment_duration=int(orch_config.get("segment_duration", 3)),
@@ -475,8 +452,57 @@ def _process_segment(
             os.remove(spectrogram_path)
 
 
+def _process_range(
+    stream_base: str,
+    start_unix: float,
+    end_unix: float,
+    segment_size: float,
+    local_dir: str,
+    model: Any,
+    orch_config: dict[str, Any],
+    blob_service_client: Any,
+    cosmos_client: Any,
+    logger: logging.Logger,
+    model_id: str,
+    max_segments: Optional[int] = None,
+) -> int:
+    """Download and process clips in the requested HLS time range."""
+    stream = get_date_range_stream()(
+        stream_base=stream_base,
+        polling_interval=segment_size,
+        start_unix_time=start_unix,
+        end_unix_time=end_unix,
+        wav_dir=local_dir,
+        overwrite_output=True,
+    )
+    logger.info(f"Found {len(stream.valid_folders)} HLS folders in date range")
+    clip_count = 0
+    while (
+        (max_segments is None or clip_count < max_segments)
+        and not stream.is_stream_over()
+        and stream.current_folder_index < len(stream.valid_folders)
+    ):
+        clip_start = stream.current_clip_start_time
+        try:
+            clip_path, start_timestamp, _ = stream.get_next_clip()
+        except Exception as e:
+            logger.warning(f"Failed to download clip at {clip_start}: {e}")
+            stream.current_clip_start_time = max(
+                stream.current_clip_start_time, clip_start + segment_size
+            )
+            continue
+        if clip_path is None:
+            continue
+        _process_clip(
+            clip_path, start_timestamp, model, orch_config, blob_service_client,
+            cosmos_client, logger, model_id,
+        )
+        clip_count += 1
+    return clip_count
+
+
 def run_loop(
-    orcasound_client: Any,
+    stream_base: str,
     model: Any,
     orch_config: dict[str, Any],
     blob_service_client: Any,
@@ -486,7 +512,7 @@ def run_loop(
     max_live_iterations: Optional[int] = None,
     max_segments: Optional[int] = None,
 ) -> None:
-    """Main inference loop using Orcasound HLS segments and PODS-AI model."""
+    """Main inference loop using Orcasound HLS clips and the PODS-AI model."""
     local_dir = "wav_dir"
     os.makedirs(local_dir, exist_ok=True)
 
@@ -513,27 +539,12 @@ def run_loop(
             f"end_unix={end_unix}, segment_size={segment_size}"
         )
 
-        segments = orcasound_client.get_segments(
-            start_unix=start_unix,
-            end_unix=end_unix,
-            segment_size=segment_size,
+        clip_count = _process_range(
+            stream_base, start_unix, end_unix, segment_size, local_dir, model,
+            orch_config, blob_service_client, cosmos_client, logger, model_id,
+            max_segments=max_segments,
         )
-        if max_segments is not None:
-            segments = segments[:max_segments]
-
-        logger.info(f"Got {len(segments)} segments from date range")
-
-        for segment in segments:
-            _process_segment(
-                segment,
-                model,
-                orch_config,
-                blob_service_client,
-                cosmos_client,
-                logger,
-                model_id,
-                local_dir,
-            )
+        logger.info(f"Processed {clip_count} clips from date range")
 
     elif hls_stream_type == "LiveHLS":
 
@@ -555,27 +566,14 @@ def run_loop(
                 f"(now={now:.0f}, delay={live_delay_buffer}s)"
             )
 
-            segments = orcasound_client.get_segments(
-                start_unix=start_unix,
-                end_unix=end_unix,
-                segment_size=segment_size,
+            clip_count = _process_range(
+                stream_base, start_unix, end_unix, segment_size, local_dir, model,
+                orch_config, blob_service_client, cosmos_client, logger, model_id,
             )
 
             logger.info(
-                f"[iter {live_iteration_count}] LiveHLS poll: got {len(segments)} segments"
+                f"[iter {live_iteration_count}] LiveHLS poll: got {clip_count} clips"
             )
-
-            for segment in segments:
-                _process_segment(
-                    segment,
-                    model,
-                    orch_config,
-                    blob_service_client,
-                    cosmos_client,
-                    logger,
-                    model_id,
-                    local_dir,
-                )
 
             live_iteration_count += 1
             if max_live_iterations is not None and live_iteration_count >= max_live_iterations:
@@ -617,10 +615,10 @@ def main() -> int:
     model = load_model(orch_config, logger)
 
     blob_service_client, cosmos_client = setup_azure_clients(orch_config)
-    orcasound_client = build_orcasound_client(orch_config)
+    stream_base = build_orcasound_stream_base(orch_config)
 
     run_loop(
-        orcasound_client,
+        stream_base,
         model,
         orch_config,
         blob_service_client,

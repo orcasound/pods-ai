@@ -2,9 +2,12 @@
 # SPDX-License-Identifier: MIT
 """Unit tests for PODS-AI LiveInferenceOrchestrator helpers."""
 
+from datetime import datetime, timezone
 from unittest.mock import Mock, patch
 
-import LiveInferenceOrchestrator as orchestrator
+with patch("requests.get") as mock_feed:
+    mock_feed.return_value.json.return_value = {"data": []}
+    import LiveInferenceOrchestrator as orchestrator
 
 
 def test_get_model_id_appends_release_version() -> None:
@@ -24,6 +27,102 @@ def test_get_model_id_without_release_version_is_unchanged() -> None:
     )
 
     assert model_id == "davethaler/whale-call-detector"
+
+
+def test_process_range_downloads_and_processes_clips(tmp_path) -> None:
+    """The HLS stream supplies downloaded clips and advances through the range."""
+    stream = Mock()
+    stream.valid_folders = [100]
+    stream.current_folder_index = 0
+    stream.current_clip_start_time = 100
+    stream.is_stream_over.side_effect = [False, False, True]
+    stream.get_next_clip.side_effect = [
+        ("first.wav", "2025_01_15_12_00_00", None),
+        ("second.wav", "2025_01_15_12_01_00", None),
+    ]
+    config = {"hls_hydrophone_id": "rpi_orcasound_lab"}
+    stream_base = orchestrator.build_orcasound_stream_base(config)
+    with patch.object(orchestrator, "get_date_range_stream", return_value=Mock(return_value=stream)) as factory, \
+         patch.object(orchestrator, "_process_clip") as process:
+        count = orchestrator._process_range(
+            stream_base, 100, 220, 60, str(tmp_path), Mock(), config,
+            None, None, Mock(), "model", max_segments=1,
+        )
+    factory.return_value.assert_called_once_with(
+        stream_base=stream_base, polling_interval=60, start_unix_time=100,
+        end_unix_time=220, wav_dir=str(tmp_path), overwrite_output=True,
+    )
+    assert count == 1
+    assert process.call_args.args[:2] == ("first.wav", "2025_01_15_12_00_00")
+
+
+def test_process_range_skips_failed_clip_and_empty_folders(tmp_path) -> None:
+    """Failed downloads advance the interval; an empty stream never downloads."""
+    stream = Mock()
+    stream.valid_folders = [100]
+    stream.current_folder_index = 0
+    stream.current_clip_start_time = 100
+    stream.is_stream_over.side_effect = lambda: stream.current_clip_start_time >= 160
+    stream.get_next_clip.side_effect = RuntimeError("download failed")
+    with patch.object(orchestrator, "get_date_range_stream", return_value=Mock(return_value=stream)):
+        assert orchestrator._process_range(
+            "stream", 100, 160, 60, str(tmp_path), Mock(), {}, None, None, Mock(), "model"
+        ) == 0
+    assert stream.current_clip_start_time == 160
+    stream.valid_folders = []
+    stream.current_clip_start_time = 100
+    stream.get_next_clip.reset_mock()
+    with patch.object(orchestrator, "get_date_range_stream", return_value=Mock(return_value=stream)):
+        assert orchestrator._process_range(
+            "stream", 100, 160, 60, str(tmp_path), Mock(), {}, None, None, Mock(), "model"
+        ) == 0
+    stream.get_next_clip.assert_not_called()
+
+
+def test_live_loop_uses_real_hls_stream_with_no_folders(tmp_path, monkeypatch) -> None:
+    """The live loop constructs the installed HLS stream and completes empty polls."""
+    monkeypatch.chdir(tmp_path)
+    config = {
+        "hls_stream_type": "LiveHLS",
+        "hls_hydrophone_id": "rpi_orcasound_lab",
+        "inference_segment_size": 60,
+        "hls_live_delay_buffer": 60,
+    }
+    logger = Mock()
+    with patch("orca_hls_utils.s3_utils.get_all_folders", return_value=[]) as folders, \
+         patch.object(orchestrator.time, "sleep"):
+        orchestrator.run_loop(
+            orchestrator.build_orcasound_stream_base(config),
+            Mock(), config, None, None, logger, "model", max_live_iterations=2,
+        )
+    assert folders.call_count == 2
+    folders.assert_called_with("audio-orcasound-net", prefix="rpi_orcasound_lab/hls/")
+    assert any("[iter 1] LiveHLS poll: got 0 clips" in call.args[0]
+               for call in logger.info.call_args_list)
+
+
+def test_process_clip_uploads_utc_timestamp() -> None:
+    """Local timestamps returned by the HLS stream are converted to UTC."""
+    timestamp = 1736942400
+    local_timestamp = datetime.fromtimestamp(timestamp).strftime("%Y_%m_%d_%H_%M_%S")
+    model = Mock()
+    model.predict.return_value = {
+        "global_prediction_label": "resident", "global_confidence": 0.9,
+        "local_predictions": [],
+    }
+    config = {
+        "hls_hydrophone_id": "rpi_orcasound_lab",
+        "delete_local_wavs": False,
+        "upload_to_azure": True,
+    }
+    visualizer = Mock()
+    visualizer.write_spectrogram.return_value = "clip.png"
+    with patch.dict("sys.modules", {"spectrogram_visualizer": visualizer}), \
+         patch.object(orchestrator, "upload_detection_to_azure") as upload:
+        orchestrator._process_clip("clip.wav", local_timestamp, model, config, None, None, Mock(), "model")
+    assert upload.call_args.args[3] == datetime.fromtimestamp(timestamp, timezone.utc).strftime(
+        "%Y-%m-%dT%H:%M:%SZ"
+    )
 
 
 @patch("LiveInferenceOrchestrator.requests.get")

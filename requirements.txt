@@ -18,18 +18,12 @@ pytz
 requests
 scipy
 soundfile
-
-# FastAI 1.0.61 requires pkg_resources.
-# setuptools 84.x no longer provides pkg_resources in a compatible way.
-setuptools<81
-
+setuptools>=84,<85
 spacy>=3.5.4
-fastai==1.0.61
 torch>=2.1.0
 torchvision>=0.16.0
 torchaudio>=2.1.0
 torchcodec
-git+https://github.com/fastaudio/fastai_audio@0.1
 transformers>=5.0.0
 datasets==5.1.0
 accelerate>=0.20.0

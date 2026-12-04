@@ -39,8 +39,6 @@ pods-ai/
 ├── LICENSE
 ├── README.md                     # User and contributor documentation
 ├── README.md.template            # README source with a model comparison placeholder
-├── patch_fastai_audio.bat        # Windows helper for fastai_audio compatibility
-├── patch_fastai_audio.sh         # Shell helper for fastai_audio compatibility
 ├── pods-ai.pyproj                # Visual Studio Python project metadata
 ├── pods-ai.sln                   # Visual Studio solution
 ├── requirements.txt
@@ -125,7 +123,7 @@ Classification kinds: `tp_human_only`, `tp_machine_only`, `fp_machine_only`, `tp
 
 `LiveInferenceSystem/` mirrors the structure of OrcaHello's `InferenceSystem/` and packages the live inference orchestrator as a Docker container for AKS deployment.
 
-- **Docker build context**: repo root (not `LiveInferenceSystem/`), so the Dockerfile accesses both `src/` and `external/orcahello/InferenceSystem/src/orcasound_hls/`.
+- **Docker build context**: repo root (not `LiveInferenceSystem/`), so the Dockerfile accesses both `src/` and `external/orca-hls-utils/src/orca_hls_utils/`.
 - **Container image name**: `pods-ai-live-inference-system` (different from OrcaHello's `live-inference-system` to allow side-by-side coexistence).
 - **K8s deployment name**: `pods-ai-inference-system` (different from OrcaHello's `inference-system`); both share the same namespaces (e.g. `bush-point`, `orcasound-lab`).
 - **ConfigMap name**: `pods-ai-hydrophone-configs` (mounted at `/config/config.yml`).

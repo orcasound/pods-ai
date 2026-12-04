@@ -540,7 +540,7 @@ class TestEvaluateModel:
         return wav_dir
 
     def test_correct_resident_prediction_counted(self, tmp_path):
-        """A resident sample predicted as "resident" (fastai) counts as correct."""
+        """A resident sample predicted as "resident" counts as correct."""
         from compare_models import evaluate_model
 
         wav_dir = tmp_path / "testing-wav"
@@ -670,7 +670,7 @@ class TestEvaluateModel:
 
         mock_result = {"global_prediction_label": "other", "global_confidence": 0.1, "predict_time": 1.0}
         with patch("compare_models.run_inference", return_value=mock_result):
-            result = evaluate_model("fastai", "./model", wav_files, wav_dir)
+            result = evaluate_model("podsai", "./model", wav_files, wav_dir)
 
         assert result.total == 2
 
