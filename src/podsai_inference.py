@@ -1083,7 +1083,7 @@ class PodsAIInference(ModelInference):  # Inherit from ModelInference
                         self.id2label[cid],
                     ),
                 )[0]
-                global_confidence = float(np.mean(class_votes[global_prediction_id]))  
+                global_confidence = float(np.mean(class_votes[global_prediction_id]))
                 ordered_classes = [global_prediction_id]
             else:
                 ordered_classes = []
