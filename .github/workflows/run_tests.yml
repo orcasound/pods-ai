@@ -54,7 +54,7 @@ jobs:
 
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c  # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
         with:
           egress-policy: block
           allowed-endpoints: >
@@ -104,18 +104,7 @@ jobs:
         if: steps.skip_check.outputs.should_skip != 'true'
         run: |
           pip install -r requirements.txt
-          pip install "setuptools>=74,<80"
-
-      - name: Patch fastai_audio for Python 3.11+ compatibility
-        if: steps.skip_check.outputs.should_skip != 'true'
-        run: bash patch_fastai_audio.sh
-
-      - name: Download FastAI model
-        if: steps.skip_check.outputs.should_skip != 'true'
-        run: |
-          mkdir -p model
-          curl -o model.zip https://trainedproductionmodels.blob.core.windows.net/dnnmodel/11-15-20.FastAI.R1-12.zip
-          unzip model.zip -d .
+          pip install "setuptools>=84,<85"
 
       - name: Install ONNX dependencies
         if: steps.skip_check.outputs.should_skip != 'true'
@@ -207,19 +196,7 @@ jobs:
         if: steps.skip_check.outputs.should_skip != 'true'
         run: |
           pip install -r requirements.txt
-          pip install "setuptools>=74,<80"
-
-      - name: Patch fastai_audio for Python 3.11+ compatibility
-        if: steps.skip_check.outputs.should_skip != 'true'
-        shell: cmd
-        run: patch_fastai_audio.bat
-
-      - name: Download FastAI model
-        if: steps.skip_check.outputs.should_skip != 'true'
-        run: |
-          New-Item -ItemType Directory -Force -Path model
-          Invoke-WebRequest -Uri https://trainedproductionmodels.blob.core.windows.net/dnnmodel/11-15-20.FastAI.R1-12.zip -OutFile model.zip
-          Expand-Archive -Path model.zip -DestinationPath . -Force
+          pip install "setuptools>=84,<85"
 
       - name: Install ONNX dependencies
         if: steps.skip_check.outputs.should_skip != 'true'
