@@ -1380,8 +1380,7 @@ class TestIntegrationWithRealModels:
 
     @pytest.mark.parametrize("label,wav_file,xfail_reason", [
         ("resident", "rpi-sunset-bay_2026_01_08_01_52_41_PST.wav", None),
-        ("transient", "rpi-andrews-bay_2026_11_07_11_01_53_PST.wav",
-         "OrcaHello SRKW detector may predict resident on transient noise clips"),
+        ("transient", "rpi-andrews-bay_2026_11_07_11_01_53_PST.wav", None),
         ("humpback", "rpi-orcasound-lab_2023_10_28_08_08_05_PDT.wav", None),
         ("vessel", "rpi-orcasound-lab_2025_11_30_12_53_56_PST.wav",
          "OrcaHello SRKW detector may predict resident on vessel noise clips"),
