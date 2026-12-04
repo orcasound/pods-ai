@@ -355,7 +355,13 @@ def download_audio_from_start_utc(
         # Limit the search to HLS folders that may contain the requested interval.
         valid_folders = [
             folder for folder in sorted(
-                int(value) for value in get_cached_folders("audio-orcasound-net", f"{node_name}/hls/")
+                (
+                    int(value)
+                    for value in get_cached_folders(
+                        "audio-orcasound-net", f"{node_name}/hls/"
+                    )
+                ),
+                reverse=True,
             )
             if int(start_timestamp) - FOLDER_LOOKBACK_SECONDS <= folder <= int(end_timestamp)
         ]
