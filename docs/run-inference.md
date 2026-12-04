@@ -12,14 +12,12 @@ For PODS-AI models:
 - Whale-likelihood values are diagnostic statistics and should not be interpreted
 as class probabilities.
 
-For the FastAI binary model, `resident = global_confidence` and `other = 1 - global_confidence`.
-
 ```
 usage: python run_inference.py [wav_file]
        [--node-name NODE_NAME]
        [--end-timestamp-str YYYY_MM_DD_HH_MM_SS_PST | --start-timestamp-utc YYYY-MM-DDTHH:MM:SSZ]
        [--set {training,testing}]
-       [--model {podsai,fastai,orcahello}] [--type {ast,wav2vec2}] [--model-path PATH]
+       [--model {podsai,orcahello}] [--type {ast,wav2vec2}] [--model-path PATH]
 ```
 
 | Argument | Description |
@@ -29,9 +27,9 @@ usage: python run_inference.py [wav_file]
 | `--end-timestamp-str` | PST **end** timestamp used with `--node-name` (format: `YYYY_MM_DD_HH_MM_SS_PST`) |
 | `--start-timestamp-utc` | UTC **start** timestamp used with `--node-name` (format: `YYYY-MM-DDTHH:MM:SSZ`) |
 | `--set` | With `--node-name`: `training` downloads a 3-second clip, `testing` (default) downloads a 60-second clip. Ignored when `wav_file` is given |
-| `--model` | Model type: `podsai` (default), `fastai`, or `orcahello` |
+| `--model` | Model type: `podsai` (default) or `orcahello` |
 | `--type` | PODS-AI model variant used with `--model podsai`: `ast` (default) or `wav2vec2` (older model variant). These map to the currently pinned revisions in `src/run_inference.py` |
-| `--model-path` | Path to model directory, HuggingFace Hub model ID, or PODS-AI ONNX file. Defaults to `./model` for `fastai`; defaults to `orcasound/orcahello-srkw-detector-v1` for `orcahello`; defaults to `davethaler/whale-call-detector` for `podsai` |
+| `--model-path` | Path to model directory, HuggingFace Hub model ID, or PODS-AI ONNX file. Defaults to `orcasound/orcahello-srkw-detector-v1` for `orcahello`; defaults to `davethaler/whale-call-detector` for `podsai` |
 
 When using `--node-name`, provide exactly one timestamp argument:
 `--end-timestamp-str` or `--start-timestamp-utc`.
@@ -90,29 +88,11 @@ class that independently meets the evidence threshold. The legacy
 - Empty or error responses always return `global_prediction_labels: []`, which
   clients should interpret as no classes.
 
-**Example — FastAI model**
-
-```bash
-cd src
-python run_inference.py sample.wav --model fastai --model-path ../model
-```
-
-Output:
-```
-Model type: fastai
-Global prediction: resident (confidence: 0.7500)
-Prediction time: 0.85s
-
-Per-class probabilities:
-  other: 0.2500
-  resident: 0.7500
-```
-
 **Example — OrcaHello SRKW Detector**
 
 Uses the [`orcasound/orcahello-srkw-detector-v1`](https://huggingface.co/orcasound/orcahello-srkw-detector-v1)
 model from HuggingFace Hub. This is a binary SRKW (Southern Resident Killer Whale) detector
-based on the new OrcaHello inference pipeline (ResNet50 + mel spectrograms, no fastai_audio dependency).
+based on the OrcaHello inference pipeline (ResNet50 + mel spectrograms).
 
 The model implementation is loaded from the `orcasound/orcahello` submodule. Initialize it first:
 

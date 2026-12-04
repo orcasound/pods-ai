@@ -208,7 +208,7 @@ class TestPodsAIInferenceIndexing:
         self, mock_extractor_class, mock_model_class,
         mock_feature_extractor, mock_podsai_model, synthetic_audio_60s
     ):
-        """Test with hop_duration=1 to match FastAI per-second behavior."""
+        """Test one-second hop behavior."""
         mock_extractor_class.from_pretrained = Mock(return_value=mock_feature_extractor)
         mock_model_class.from_pretrained = Mock(return_value=mock_podsai_model)
         
@@ -221,7 +221,7 @@ class TestPodsAIInferenceIndexing:
         assert len(result["local_confidences"]) == 58, \
             f"Expected 58 confidences for 60s audio with 1s hop, got {len(result['local_confidences'])}"
         
-        # With 1-second hop, local_confidences[i] ≈ second i (close to FastAI behavior).
+        # With 1-second hop, local_confidences[i] ≈ second i.
     
     @patch('podsai_inference.AutoModelForAudioClassification')
     @patch('podsai_inference.AutoFeatureExtractor')
