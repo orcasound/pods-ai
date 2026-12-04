@@ -74,13 +74,13 @@ def get_all_folders(bucket: str, prefix: str) -> List[str]:
     return s3_utils.get_all_folders(bucket, prefix)
 
 
-def get_cached_folders(bucket: str, prefix: str, refresh: bool = False) -> List[str]:
+def get_cached_folders(bucket: str, prefix: str) -> List[str]:
     """
     Return cached folder list for (bucket, prefix). If absent, call get_all_folders()
-    to populate the cache, then return the cached value. Set refresh to reload it.
+    to populate the cache, then return the cached value.
     """
     key = f"{bucket}::{prefix}"
-    if refresh or key not in _FOLDERS_CACHE:
+    if key not in _FOLDERS_CACHE:
         _FOLDERS_CACHE[key] = get_all_folders(bucket, prefix)
     return _FOLDERS_CACHE[key]
 
@@ -259,6 +259,13 @@ def download_60s_audio_from_start(
     return download_audio_from_start_utc(node_name, start_time_utc, tmp_dir, 60)
 
 
+FOLDER_AUDIO_OFFSET_SECONDS = 2
+FOLDER_LOOKBACK_SECONDS = 86400
+
+def _build_clip_id(start_time_utc: datetime) -> str:
+    return start_time_utc.astimezone(PACIFIC_TZ).strftime("%Y_%m_%d_%H_%M_%S_%Z")
+
+
 def format_utc_iso_z(dt: datetime) -> str:
     return dt.astimezone(UTC_TZ).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -271,40 +278,26 @@ class _TimedSegment:
     gap: bool
 
 
-def _track_media_sequence_tag(line, lineno, data, state):
-    # m3u8 defaults an absent media sequence to zero, losing tag presence.
-    if line.startswith("#EXT-X-MEDIA-SEQUENCE:"):
-        data["has_media_sequence_tag"] = True
-
-
 def _playlist_timeline(playlist, folder: int):
-    """Build a timeline only when the playlist has a reliable starting time."""
+    """Build segment timestamps from the folder or playlist timestamps."""
     if not playlist.segments:
         return []
-    # Rolling playlists cannot use the folder timestamp to anchor their first segment.
-    first = playlist.segments[0]
-    timestamp = first.program_date_time or first.current_program_date_time
-    if timestamp is None and (
-        playlist.media_sequence or playlist.data.get("has_media_sequence_tag")
-    ):
-        return []
     # Apply the folder's two-second correction unless a playlist timestamp overrides it.
-    start = float(folder) + 2
-    if timestamp is None:
-        # Backtrack from a later timestamp, but never across a discontinuity.
-        elapsed = 0.0
-        for segment in playlist.segments:
-            if segment.discontinuity:
-                break
-            timestamp = segment.program_date_time or segment.current_program_date_time
-            if timestamp:
-                if timestamp.utcoffset() is None:
-                    return []
-                start = timestamp.timestamp() - elapsed
-                break
-            if not math.isfinite(segment.duration) or segment.duration <= 0:
+    start = float(folder) + FOLDER_AUDIO_OFFSET_SECONDS
+    # Backtrack from a later timestamp, but never across a discontinuity.
+    elapsed = 0.0
+    for segment in playlist.segments:
+        if segment.discontinuity:
+            break
+        timestamp = segment.program_date_time or segment.current_program_date_time
+        if timestamp:
+            if timestamp.utcoffset() is None:
                 return []
-            elapsed += segment.duration
+            start = timestamp.timestamp() - elapsed
+            break
+        if not math.isfinite(segment.duration) or segment.duration <= 0:
+            return []
+        elapsed += segment.duration
     # Preserve explicit timestamps and gaps, stopping at unanchored discontinuities.
     timeline = []
     for segment in playlist.segments:
@@ -317,28 +310,24 @@ def _playlist_timeline(playlist, folder: int):
             start = timestamp.timestamp()
         if not math.isfinite(segment.duration) or segment.duration <= 0:
             return []
-        timeline.append(
-            _TimedSegment(start, segment.duration, segment.absolute_uri, bool(segment.gap_tag))
-        )
+        timeline.append(_TimedSegment(start, segment.duration, segment.absolute_uri, bool(segment.gap_tag)))
         start += segment.duration
     return timeline
 
 
 def _segments_cover_interval(segments, start_time: float, end_time: float) -> bool:
     """Return whether segment timestamps continuously cover the requested interval."""
-    if (
-        not segments
-        or any(segment.gap for segment in segments)
-        or segments[0].start > start_time + 1e-6
-    ):
-        return False
-    # Reject gaps and overlaps between segments, allowing only floating-point tolerance.
-    covered_until = segments[0].start + segments[0].duration
-    for segment in segments[1:]:
-        if abs(segment.start - covered_until) > 1e-6:
+    covered_until = start_time
+    for segment in segments:
+        segment_end = segment.start + segment.duration
+        if segment_end <= covered_until:
+            continue
+        if segment.start > covered_until + 1e-6:
             return False
-        covered_until = segment.start + segment.duration
-    return covered_until >= end_time - 1e-6
+        covered_until = segment_end
+        if covered_until >= end_time - 1e-6:
+            return True
+    return False
 
 
 def download_audio_from_start_utc(
@@ -359,40 +348,35 @@ def download_audio_from_start_utc(
         )
         start_timestamp = start_time_utc.timestamp()
         end_timestamp = start_timestamp + duration_seconds
-        stream_base = f"https://s3-us-west-2.amazonaws.com/audio-orcasound-net/{node_name}"
-        # Reuse the batch folder cache, refreshing once only when no candidate exists.
-        for refresh in (False, True):
-            folders = sorted(int(folder) for folder in get_cached_folders(
-                "audio-orcasound-net", f"{node_name}/hls/", refresh=refresh
-            ))
-            # Search the latest preceding folder and any folders beginning within the clip.
-            preceding = [folder for folder in folders if folder <= start_timestamp]
-            valid_folders = [folder for folder in folders if start_timestamp < folder <= end_timestamp]
-            if preceding:
-                valid_folders.insert(0, preceding[-1])
-            if valid_folders:
-                break
+        stream_base = (
+            "https://s3-us-west-2.amazonaws.com/"
+            f"audio-orcasound-net/{node_name}"
+        )
+        # Limit the search to HLS folders that may contain the requested interval.
+        valid_folders = [
+            folder for folder in sorted(
+                int(value) for value in get_cached_folders("audio-orcasound-net", f"{node_name}/hls/")
+            )
+            if int(start_timestamp) - FOLDER_LOOKBACK_SECONDS <= folder <= int(end_timestamp)
+        ]
+        if not valid_folders:
+            print(f"  Warning: No audio found for {start_time_utc}")
+            return None
 
+        # Load candidate playlists, build their timelines, and select full coverage.
         selected_segments = None
         for folder in valid_folders:
-            # Retry playlist retrieval, but skip missing playlists without retrying.
-            url = f"{stream_base}/hls/{folder}/live.m3u8"
+            playlist = None
             for attempt in range(3):
                 try:
-                    playlist = m3u8.load(url, custom_tags_parser=_track_media_sequence_tag)
+                    playlist = m3u8.load(f"{stream_base}/hls/{folder}/live.m3u8")
                     break
-                except urllib.error.HTTPError as error:
-                    if error.code == 404 or attempt == 2:
-                        playlist = None
-                        break
-                    time.sleep(1)
                 except Exception:
-                    if attempt == 2:
-                        playlist = None
-                    else:
+                    if attempt < 2:
                         time.sleep(1)
-            if playlist is None:
+            if playlist is None or not playlist.segments:
                 continue
+
             # Require one playlist to cover the entire clip without gaps or overlaps.
             timeline = _playlist_timeline(playlist, folder)
             selected_segments = [
@@ -400,7 +384,15 @@ def download_audio_from_start_utc(
                 if segment.start < end_timestamp
                 and segment.start + segment.duration > start_timestamp
             ]
-            if _segments_cover_interval(selected_segments, start_timestamp, end_timestamp):
+            # Reject gaps and overlaps between segments, allowing only floating-point tolerance.
+            if (
+                not any(segment.gap for segment in selected_segments)
+                and _segments_cover_interval(selected_segments, start_timestamp, end_timestamp)
+                and all(
+                    abs(previous.start + previous.duration - following.start) <= 1e-6
+                    for previous, following in zip(selected_segments, selected_segments[1:])
+                )
+            ):
                 break
             selected_segments = None
 
@@ -418,9 +410,11 @@ def download_audio_from_start_utc(
             ):
                 raise ValueError("Unexpected segment URL")
 
-        clip_id = start_time_utc.astimezone(PACIFIC_TZ).strftime("%Y_%m_%d_%H_%M_%S_%Z")
         Path(tmp_dir).mkdir(parents=True, exist_ok=True)
-        wav_file_path = str(Path(tmp_dir) / f"temp_{duration_seconds:g}s_{node_name}_{clip_id}.wav")
+        clip_id = _build_clip_id(start_time_utc)
+        wav_file_path = str(
+            Path(tmp_dir) / f"temp_{duration_seconds:g}s_{node_name}_{clip_id}.wav"
+        )
         with TemporaryDirectory(dir=tmp_dir) as segment_dir:
             # Concatenate segments in timeline order, isolating duplicate basenames.
             source_path = Path(segment_dir) / "segments.ts"
