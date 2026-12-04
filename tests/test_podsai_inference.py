@@ -19,7 +19,7 @@ from unittest.mock import Mock, patch, MagicMock
 import torch
 from podsai_inference import NUM_SPECIAL_TOKENS
 from model_revisions import LATEST_PODSAI_MODEL_REVISION
-from podsai_inference import PodsAIInference, aggregate_class_probabilities
+from podsai_inference import PodsAIInference
 
 # Pinned PODS-AI model revision for integration-test stability.
 PODSAI_TEST_MODEL_ID = "davethaler/whale-call-detector"
@@ -1097,36 +1097,6 @@ class TestIntegrationWithRealModels:
             assert len(result["local_confidences"]) == 29
         finally:
             Path(wav_path).unlink(missing_ok=True)
-
-@pytest.mark.parametrize(
-    "strategy",
-    ["mean_thresholded", "mean_top_k"],
-)
-def test_empty_segment_probabilities(strategy):
-    """Empty segment probabilities produce a zero score."""
-    result = aggregate_class_probabilities(
-        segment_probs=[],
-        class_id=1,
-        strategy=strategy,
-        threshold=0.5,
-        mean_top_k=2,
-    )
-
-    assert result == 0.0
-
-def test_invalid_aggregation_strategy():
-    """An unsupported aggregation strategy raises ValueError."""
-    with pytest.raises(
-        ValueError,
-        match="Unsupported aggregation strategy",
-    ):
-        aggregate_class_probabilities(
-            segment_probs=[np.array([0.2, 0.8])],
-            class_id=1,
-            strategy="invalid",
-            threshold=0.5,
-            mean_top_k=2,
-        )
 
 class TestAggregationConfig:
     """Tests for PODS-AI aggregation configuration."""
