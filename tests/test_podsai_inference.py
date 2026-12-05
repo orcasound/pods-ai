@@ -1375,6 +1375,83 @@ class TestAggregationInference:
             pytest.approx(expected_humpback_confidence)
         )
 
+    @pytest.mark.parametrize(
+        ("segment_probs", "local_predictions",
+         "local_confidences", "expected_id", "expected_confidence"),
+        [
+            # Most common negative local prediction.
+            (
+                [[0.4, 0.3, 0.3],
+                 [0.3, 0.4, 0.3],
+                 [0.3, 0.4, 0.3]],
+                [0, 1, 1],
+                [0.3, 0.3, 0.3],
+                1,
+                (0.3 + 0.4 + 0.4) / 3,
+            ),
+
+            # No negative local predictions: prefer "other".
+            (
+                [[0.2, 0.3, 0.5]],
+                [2],
+                [0.5],
+                1,
+                0.3,
+            ),
+
+            # Empty input.
+            (
+                [],
+                [],
+                [],
+                1,
+                0.0,
+            ),
+        ],
+    )
+        
+    @pytest.mark.parametrize(
+            "strategy",
+            ["mean_thresholded", "mean_top_k"],
+        )
+    def test_no_qualifying_class(
+            self,
+            segment_probs,
+            local_predictions,
+            local_confidences,
+            expected_id,
+            expected_confidence,
+            strategy,
+        ):
+        """Fallback is preserved when no class qualifies."""
+        from podsai_inference import aggregate_probability_predictions
+
+        result = aggregate_probability_predictions(
+            segment_probs=[
+                np.asarray(p, dtype=float)
+                for p in segment_probs
+            ],
+            local_predictions=local_predictions,
+            local_confidences=local_confidences,
+            id2label={
+                0: "water",
+                1: "other",
+                2: "resident",
+            },
+            negative_class_ids=[0, 1],
+            strategy=strategy,
+            segment_threshold=0.8,
+            aggregation_threshold=0.8,
+            mean_top_k=2,
+        )
+
+        assert result["global_prediction"] == expected_id
+        assert result["global_prediction_labels"] == []
+
+        assert result["global_confidence"] == pytest.approx(
+            expected_confidence
+        )
+
 class TestSelectAggregationSegments:
     """Tests for segment selection in probability aggregation."""
 

@@ -1034,6 +1034,17 @@ def main() -> int:
             if is_onnx_format:
                 inference_model_type = "podsai"
 
+            # aggregation configuration not supported on the ONNX inference implementation
+            if is_onnx_format and variant_config is not None:
+                print(
+                    f"Error: --{model_type}-variant {variant_name!r} "
+                    "cannot be applied to an ONNX model unless ONNX factory is updated to support variants; "
+                    f"use a non-ONNX --{model_type}-model-path "
+                    "or remove the variant.",
+                    file=sys.stderr,
+                )
+            return 1
+
             try:
                 # ONNX inference uses the PODS-AI feature extractor/configuration.
                 kwargs = {}

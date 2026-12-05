@@ -108,6 +108,11 @@ input and result contract is:
   `global_confidence`, `local_predictions`, `local_confidences`, and
   `per_class_probabilities`. `global_prediction_labels` may also be present.
 - Confidence values are numeric values in the inclusive range `[0, 1]`.
+- For PODS-AI's `mean_thresholded` and `mean_top_k`
+  aggregation strategies, if no class qualifies, inference
+  falls back to a negative class. The `global_confidence`
+  is the mean raw probability of the fallback class across
+  all segments, or `0.0` if no segments are available.
 
 An artifact that cannot be loaded by this backend or a factory result without
 `predict()` is rejected before any test sample is evaluated.
