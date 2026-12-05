@@ -1309,3 +1309,149 @@ class TestAggregationInference:
             probabilities.numpy(),
             atol=1e-6,
         )
+
+    """Tests for uniform probability aggregation."""
+    @pytest.mark.parametrize(
+        ("strategy", "expected_labels", "expected_confidence",
+         "expected_humpback_confidence"),
+        [
+            (
+                "mean_thresholded",
+                ["humpback", "resident"],
+                0.90,
+                0.90,
+            ),
+            (
+                "mean_top_k",
+                ["resident", "humpback"],
+                0.85,
+                0.90,
+            ),
+        ],
+    )
+    def test_multiclass_confidence(
+        self,
+        strategy,
+        expected_labels,
+        expected_confidence,
+        expected_humpback_confidence,
+    ):
+        """Qualification uses class probability; confidence uses call likelihood."""
+        from podsai_inference import aggregate_probability_predictions
+
+        result = aggregate_probability_predictions(
+            segment_probs=[
+                np.array([0.10, 0.60, 0.30]),
+                np.array([0.20, 0.70, 0.10]),
+                np.array([0.10, 0.20, 0.70]),
+            ],
+            local_predictions=[1, 1, 2],
+            local_confidences=[0.90, 0.80, 0.90],
+            id2label={
+                0: "water",
+                1: "resident",
+                2: "humpback",
+            },
+            negative_class_ids=[0],
+            strategy=strategy,
+            segment_threshold=0.5,
+            aggregation_threshold=0.5,
+            mean_top_k=2,
+        )
+
+        assert result["global_prediction_labels"] == expected_labels
+
+        assert result["global_prediction_label"] == expected_labels[0]
+
+        assert result["global_confidence"] == pytest.approx(
+            expected_confidence
+        )
+
+        assert result["per_class_probabilities"]["resident"] == (
+            pytest.approx(0.85)
+        )
+
+        assert result["per_class_probabilities"]["humpback"] == (
+            pytest.approx(expected_humpback_confidence)
+        )
+
+class TestSelectAggregationSegments:
+    """Tests for segment selection in probability aggregation."""
+
+    @pytest.mark.parametrize(
+        ("probabilities", "strategy", "threshold", "top_k", "expected"),
+        [
+            # Thresholded selection
+            ([0.2, 0.6, 0.9], "mean_thresholded", 0.5, 2, [1, 2]),
+
+            # Include probability equal to threshold
+            ([0.2, 0.5, 0.9], "mean_thresholded", 0.5, 2, [1, 2]),
+
+            # No qualifying segments
+            ([0.1, 0.2, 0.4], "mean_thresholded", 0.5, 2, []),
+
+            # All segments qualify
+            ([0.6, 0.7, 0.8], "mean_thresholded", 0.5, 2, [0, 1, 2]),
+
+            # Top K with unsorted probabilities
+            ([0.8, 0.2, 0.9, 0.4], "mean_top_k", 0.5, 2, [2, 0]),
+
+            # K = 1
+            ([0.2, 0.9, 0.6], "mean_top_k", 0.5, 1, [1]),
+
+            # K exceeds number of segments
+            ([0.2, 0.8], "mean_top_k", 0.5, 5, [1, 0]),
+
+            # Top K ignores segment_threshold
+            ([0.1, 0.2, 0.4], "mean_top_k", 0.5, 2, [2, 1]),
+
+            # Stable ordering for tied probabilities
+            ([0.8, 0.2, 0.8], "mean_top_k", 0.5, 1, [0]),
+
+            # Empty input
+            ([], "mean_thresholded", 0.5, 2, []),
+            ([], "mean_top_k", 0.5, 2, []),
+        ],
+    )
+    def test_select_aggregation_segments(
+        self, probabilities, strategy, threshold, top_k, expected
+    ):
+        from podsai_inference import select_aggregation_segments
+
+        result = select_aggregation_segments(
+            probabilities=np.asarray(probabilities, dtype=float),
+            strategy=strategy,
+            segment_threshold=threshold,
+            mean_top_k=top_k,
+        )
+
+        np.testing.assert_array_equal(result, expected)
+
+    def test_unsupported_strategy(self):
+        from podsai_inference import select_aggregation_segments
+
+        with pytest.raises(
+            ValueError,
+            match="Unsupported aggregation strategy",
+        ):
+            select_aggregation_segments(
+                probabilities=np.array([0.2, 0.8]),
+                strategy="invalid",
+                segment_threshold=0.5,
+                mean_top_k=2,
+            )
+
+    @pytest.mark.parametrize("top_k", [0, -1])
+    def test_invalid_top_k(self, top_k):
+        from podsai_inference import select_aggregation_segments
+
+        with pytest.raises(
+            ValueError,
+            match="mean_top_k must be positive",
+        ):
+            select_aggregation_segments(
+                probabilities=np.array([0.2, 0.8]),
+                strategy="mean_top_k",
+                segment_threshold=0.5,
+                mean_top_k=top_k,
+            )
