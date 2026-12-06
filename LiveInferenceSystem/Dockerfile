@@ -20,6 +20,7 @@ ENV PATH="/root/.local/bin:$PATH"
 # Install Python deps via uv (dev group excluded — no pytest in prod image)
 # UV_PYTHON pins to 3.12 to match NumPy 2.5+ support
 WORKDIR /usr/src/install
+COPY ./src/model_revisions.py ./model_revisions.py
 COPY ./LiveInferenceSystem/pyproject.toml ./pyproject.toml
 COPY ./LiveInferenceSystem/uv.lock ./uv.lock
 ENV UV_PROJECT_ENVIRONMENT=/usr/src/venv
@@ -33,11 +34,13 @@ ENV TRANSFORMERS_CACHE=/usr/src/hf_cache
 RUN <<'EOF'
 /usr/src/venv/bin/python - <<'PYCODE'
 from huggingface_hub import snapshot_download
+from model_revisions import ORCAHELLO_MODEL_REVISION
 
 snapshot_download(
     repo_id="orcasound/orcahello-srkw-detector-v1",
     local_dir="/usr/src/hf_cache",
     local_dir_use_symlinks=False,
+    revision=ORCAHELLO_MODEL_REVISION,
     ignore_patterns=[
         "checkpoint-*",
     ],

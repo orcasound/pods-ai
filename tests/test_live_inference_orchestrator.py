@@ -172,22 +172,49 @@ def test_load_model_uses_yaml_config_loader_and_applies_overrides(tmp_path) -> N
         == 0.8
     )
     assert mock_from_pretrained.call_args.args[0] == "custom/model"
+    assert "revision" not in mock_from_pretrained.call_args.kwargs
 
 
-def test_load_model_requires_model_config_path() -> None:
-    """A PODS-AI orch_config should fail fast when model_config_path is omitted."""
-    orch_config = {
-        "model_hf_repo_id": "custom/model",
-        "model_config_overrides": {"inference": {"max_batch_size": 4}},
-    }
+def test_load_model_uses_default_config_path_when_omitted() -> None:
+    """Legacy orch_config should load defaults from the established config path."""
+    orch_config = {}
     logger = Mock()
 
-    try:
-        orchestrator.load_model(orch_config, logger)
-    except KeyError as exc:
-        assert "model_config_path" in str(exc)
-    else:
-        raise AssertionError("Expected KeyError when model_config_path is missing")
+    class DummyModel:
+        _device = "cpu"
+        _dtype = "float32"
+
+    with (
+        patch.object(
+            orchestrator,
+            "_load_model_config",
+            wraps=orchestrator._load_model_config,
+        ) as mock_load_config,
+        patch(
+            "LiveInferenceOrchestrator.OrcaHelloSRKWDetectorV1.from_pretrained",
+            return_value=DummyModel(),
+        ) as mock_from_pretrained,
+    ):
+        model, model_config = orchestrator.load_model(orch_config, logger)
+
+    mock_load_config.assert_called_once_with("./model/config.yaml")
+    assert model._device == "cpu"
+    assert model_config.as_dict() == DetectorInferenceConfig.from_dict({}).as_dict()
+    assert mock_from_pretrained.call_args.args[0] == orchestrator.ORCAHELLO_MODEL_ID
+    assert (
+        mock_from_pretrained.call_args.kwargs["revision"]
+        == orchestrator.ORCAHELLO_MODEL_REVISION
+    )
+
+
+def test_load_model_config_returns_defaults_for_missing_file(tmp_path) -> None:
+    """A missing model config file should retain DetectorInferenceConfig defaults."""
+    model_config = orchestrator._load_model_config(str(tmp_path / "missing.yaml"))
+
+    assert isinstance(model_config, DetectorInferenceConfig)
+    assert model_config.inference.max_batch_size == DetectorInferenceConfig.from_dict(
+        {}
+    ).inference.max_batch_size
 
 
 def test_load_model_config_returns_detector_config_from_yaml_file(tmp_path) -> None:

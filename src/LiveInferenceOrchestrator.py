@@ -28,6 +28,7 @@ if external_src.exists() and str(external_src) not in sys.path:
 
 from pytz import timezone as pytz_tz
 from run_inference import PODSAI_MODEL_ID, build_tags_list, normalize_detection_result
+from model_revisions import ORCAHELLO_MODEL_REVISION
 from model.types import DetectorInferenceConfig
 from model.inference import OrcaHelloSRKWDetectorV1
 from orcasound_hls import OrcasoundHLSClient, OrcasoundHLSSegment
@@ -372,10 +373,7 @@ def _load_model_config(config_path: str) -> DetectorInferenceConfig:
 
 def load_model(orch_config: dict[str, Any], logger: logging.Logger) -> Any:
     """Load OrcaHelloSRKWDetectorV1 from HuggingFace (or local cache if HF_HUB_OFFLINE=1), applying any model_config_overrides from orch_config."""
-    if "model_config_path" not in orch_config:
-        raise KeyError("orch_config is missing required 'model_config_path'")
-
-    model_config_path = str(orch_config["model_config_path"])
+    model_config_path = str(orch_config.get("model_config_path", "./model/config.yaml"))
     model_config = _load_model_config(model_config_path)
 
     overrides = orch_config.get("model_config_overrides")
@@ -391,8 +389,11 @@ def load_model(orch_config: dict[str, Any], logger: logging.Logger) -> Any:
     else:
         logger.debug(f"Loading model from HuggingFace Hub: {repo_id}")
 
+    pretrained_kwargs = (
+        {"revision": ORCAHELLO_MODEL_REVISION} if repo_id == ORCAHELLO_MODEL_ID else {}
+    )
     model = OrcaHelloSRKWDetectorV1.from_pretrained(
-        repo_id, config=model_config.as_dict()
+        repo_id, config=model_config.as_dict(), **pretrained_kwargs
     )
     logger.debug(f"Model device: {model._device}  |  Dtype: {model._dtype}")
     return model, model_config

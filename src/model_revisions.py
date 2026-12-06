@@ -11,3 +11,6 @@ PREVIOUS_PODSAI_MODEL_REVISION = "d66c75205e3d229aa5fe875cb27bc90304654fcd"
 # Obsolete PODS-AI model using Wav2Vec2 instead of AST.
 PODSAI_WAV2VEC2_MODEL_REVISION = "cef82c6e9ee661646ea0c583aeb68f4f7ec6d9d8"
 
+# OrcaHello SRKW detector revision deployed by the live inference system.
+# renovate: datasource=git-refs depName=https://huggingface.co/orcasound/orcahello-srkw-detector-v1 versioning=git.
+ORCAHELLO_MODEL_REVISION = "f8705749f36d65d870cc7b5d21e71802ae77059e"
