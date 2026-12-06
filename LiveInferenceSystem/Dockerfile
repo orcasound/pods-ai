@@ -61,10 +61,12 @@ WORKDIR /usr/src/app
 # PODS-AI source code
 COPY ./src/ ./src/
 
-# OrcaHello runtime modules (model, HLS client, and helpers used by the orchestrator)
+# HLS utilities required by LiveInferenceOrchestrator.py.
+COPY ./external/orca-hls-utils/src/orca_hls_utils/ ./external/orca-hls-utils/src/orca_hls_utils/
+
+# OrcaHello runtime modules used when an OrcaHello model is configured.
 COPY ./external/orcahello/InferenceSystem/src/ ./external/orcahello/InferenceSystem/src/
 COPY ./external/orcahello/InferenceSystem/model/config.yaml ./model/config.yaml
-COPY ./external/orca-hls-utils/src/orca_hls_utils/ ./external/orca-hls-utils/src/orca_hls_utils/
 
 ENTRYPOINT ["/usr/src/venv/bin/python3", "-u", "./src/LiveInferenceOrchestrator.py"]
 CMD []

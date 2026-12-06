@@ -5,7 +5,7 @@ Pytest configuration for pods-ai unit tests.
 
 Adds the src directory to sys.path so that modules under src can
 be imported directly, and mocks heavy dependencies (ML, audio) that are not
-needed for unit tests so the suite can run without a full GPU/fastai environment.
+needed for unit tests so the suite can run without a full ML environment.
 """
 import sys
 import wave
@@ -20,7 +20,7 @@ sys.path.insert(0, str(_repo_root))
 sys.path.insert(0, str(_repo_root / 'bootstrap' / 'src'))
 sys.path.insert(0, str(_repo_root / 'src'))
 
-# Packages that are either heavy (torch/fastai) or optional in this
+# Packages that are either heavy (ML frameworks) or optional in this
 # environment. Each is stubbed out only when it cannot be genuinely imported.
 _OPTIONAL_DEPS = [
     'azure',
@@ -40,8 +40,6 @@ _OPTIONAL_DEPS = [
     'torchvision',
     'torchaudio',
     'torchaudio.transforms',
-    'fastai',
-    'fastai.basic_train',
     'pydub',
     'pydub.audio_segment',
     'librosa',
@@ -60,7 +58,6 @@ _OPTIONAL_PACKAGE_DEPS = {
     'azure.cosmos',
     'azure.storage.blob',
     'dotenv',
-    'fastai',
     'huggingface_hub',
     'librosa',
     'numpy',

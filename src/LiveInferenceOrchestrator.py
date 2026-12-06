@@ -26,12 +26,12 @@ external_src = (
 if external_src.exists() and str(external_src) not in sys.path:
     sys.path.insert(0, str(external_src))
 
+from model_inference import get_model_inference
+from orca_hls import get_date_range_stream
 from pytz import timezone as pytz_tz
 from run_inference import PODSAI_MODEL_ID, build_tags_list, normalize_detection_result
-from model_revisions import ORCAHELLO_MODEL_REVISION
+from model_revisions import LATEST_PODSAI_MODEL_REVISION, ORCAHELLO_MODEL_REVISION
 from model.types import DetectorInferenceConfig
-from model.inference import OrcaHelloSRKWDetectorV1
-from orcasound_hls import OrcasoundHLSClient, OrcasoundHLSSegment
 
 AZURE_STORAGE_ACCOUNT_NAME = "livemlaudiospecstorage"
 AZURE_STORAGE_AUDIO_CONTAINER_NAME = "audiowavs"
@@ -372,31 +372,65 @@ def _load_model_config(config_path: str) -> DetectorInferenceConfig:
 
 
 def load_model(orch_config: dict[str, Any], logger: logging.Logger) -> Any:
-    """Load OrcaHelloSRKWDetectorV1 from HuggingFace (or local cache if HF_HUB_OFFLINE=1), applying any model_config_overrides from orch_config."""
-    model_config_path = str(orch_config.get("model_config_path", "./model/config.yaml"))
-    model_config = _load_model_config(model_config_path)
-
-    overrides = orch_config.get("model_config_overrides")
-    if overrides:
-        logger.info(f"Applying model config overrides: {overrides}")
-        model_config = apply_model_config_overrides(model_config, overrides, logger)
-
-    repo_id = orch_config.get("model_hf_repo_id", ORCAHELLO_MODEL_ID)
-    if os.getenv("HF_HUB_OFFLINE", "0") == "1":
-        logger.debug(
-            f"Loading model from local HuggingFace cache (HF_HUB_OFFLINE=1): {repo_id}"
+    """Load the configured model and apply OrcaHello inference overrides when requested."""
+    model_type = orch_config.get("model_type")
+    if model_type is None:
+        configured_model_id = str(orch_config.get("model_id", ""))
+        configured_repo_id = str(orch_config.get("model_hf_repo_id", ""))
+        use_orcahello = (
+            "model_config_path" in orch_config
+            or "model_config_overrides" in orch_config
+            or configured_model_id.startswith("orcasound/orcahello")
+            or configured_repo_id.startswith("orcasound/orcahello")
+            or (not configured_model_id and not configured_repo_id)
         )
-    else:
-        logger.debug(f"Loading model from HuggingFace Hub: {repo_id}")
+        model_type = "orcahello" if use_orcahello else "podsai"
 
-    pretrained_kwargs = (
-        {"revision": ORCAHELLO_MODEL_REVISION} if repo_id == ORCAHELLO_MODEL_ID else {}
+    if model_type == "orcahello":
+        model_config_path = str(orch_config.get("model_config_path", "./model/config.yaml"))
+        model_config = _load_model_config(model_config_path)
+
+        overrides = orch_config.get("model_config_overrides")
+        if overrides:
+            logger.info(f"Applying model config overrides: {overrides}")
+            model_config = apply_model_config_overrides(model_config, overrides, logger)
+
+        repo_id = orch_config.get("model_hf_repo_id", ORCAHELLO_MODEL_ID)
+        model_revision = orch_config.get("model_hf_repo_revision")
+        if model_revision is None and repo_id == ORCAHELLO_MODEL_ID:
+            model_revision = ORCAHELLO_MODEL_REVISION
+        logger.debug(f"Loading OrcaHello model from {repo_id}")
+        model_kwargs: dict[str, Any] = {
+            "model_type": "orcahello",
+            "model_path": repo_id,
+            "config": model_config.as_dict(),
+        }
+        if model_revision is not None:
+            model_kwargs["model_revision"] = model_revision
+        model = get_model_inference(**model_kwargs)
+        return model, model_config
+
+    if model_type != "podsai":
+        raise ValueError(f"Unsupported model_type: {model_type}")
+
+    model_path = orch_config.get("model_hf_repo_id", PODSAI_MODEL_ID)
+    model_revision = orch_config.get(
+        "model_hf_repo_revision", LATEST_PODSAI_MODEL_REVISION
     )
-    model = OrcaHelloSRKWDetectorV1.from_pretrained(
-        repo_id, config=model_config.as_dict(), **pretrained_kwargs
+    kwargs: dict[str, Any] = {
+        "threshold": float(orch_config.get("threshold", 0.5)),
+        "min_num_positive_calls_threshold": int(
+            orch_config.get("min_num_positive_calls_threshold", 2)
+        ),
+        "model_revision": model_revision,
+    }
+    if device := orch_config.get("device"):
+        kwargs["device"] = device
+    logger.debug(f"Loading PODS-AI model from {model_path}")
+    model = get_model_inference(
+        model_type="podsai", model_path=model_path, **kwargs
     )
-    logger.debug(f"Model device: {model._device}  |  Dtype: {model._dtype}")
-    return model, model_config
+    return model, None
 
 
 def setup_azure_clients(orch_config: dict[str, Any]) -> tuple[Any, Any]:
@@ -417,11 +451,11 @@ def setup_azure_clients(orch_config: dict[str, Any]) -> tuple[Any, Any]:
     return blob_service_client, cosmos_client
 
 
-def build_orcasound_client(orch_config: dict[str, Any]) -> OrcasoundHLSClient:
-    """Return an OrcasoundHLSClient from orch_config."""
-    return OrcasoundHLSClient(
-        bucket=ORCASOUND_S3_BUCKET,
-        hydrophone_id=orch_config["hls_hydrophone_id"],
+def build_orcasound_stream_base(orch_config: dict[str, Any]) -> str:
+    """Return the HLS stream URL for the configured hydrophone."""
+    return (
+        f"https://s3-us-west-2.amazonaws.com/{ORCASOUND_S3_BUCKET}/"
+        f"{orch_config['hls_hydrophone_id']}"
     )
 
 
@@ -539,79 +573,67 @@ def count_positive_segments(
     return count
 
 
-def _process_segment(
-    segment: OrcasoundHLSSegment,
+def _process_clip(
+    clip_path: str,
+    start_timestamp: str,
     model: Any,
-    model_config: Any,
-    orch_config: Optional[dict[str, Any]] = None,
-    blob_service_client: Any = None,
-    *args: Any,
-    cosmos_client: Any = None,
-    logger: Optional[logging.Logger] = None,
-    model_id: Optional[str] = None,
-    local_dir: str = ".",
+    orch_config: dict[str, Any],
+    blob_service_client: Any,
+    cosmos_client: Any,
+    logger: logging.Logger,
+    model_id: str,
 ) -> None:
-    """Process a single HLS segment: download, inference, upload."""
-    import spectrogram_visualizer
-
-    if orch_config is None:
-        orch_config = model_config if isinstance(model_config, dict) else {}
-    if args:
-        if len(args) == 4:
-            cosmos_client, logger, model_id, local_dir = args
-        elif len(args) == 3:
-            logger, model_id, local_dir = args
-        elif len(args) == 2:
-            logger, model_id = args
-        elif len(args) == 1:
-            logger = args[0]
-    if logger is None:
-        logger = logging.getLogger(__name__)
+    """Process a downloaded HLS clip: inference and optional upload."""
     hls_hydrophone_id = orch_config["hls_hydrophone_id"]
 
-    logger.info(
-        f"Segment: folder={segment.folder_epoch}, "
-        f"indices=[{segment.start_index}:{segment.end_index}), "
-        f"start={segment.start_iso}, duration={segment.duration_s:.1f}s"
+    clip_datetime = datetime.strptime(start_timestamp, "%Y_%m_%d_%H_%M_%S")
+    start_timestamp = clip_datetime.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    model_config = getattr(model, "inference_config", None)
+    if isinstance(model_config, DetectorInferenceConfig) and getattr(
+        model, "model", None
+    ) is not None:
+        detector_result = model.model.detect_srkw_from_file(
+            clip_path, model_config
+        )
+        detector_result.print_summary(verbose=False)
+        result = normalize_detection_result(detector_result)
+    else:
+        result = model.predict(
+            clip_path,
+            segment_duration=int(orch_config.get("segment_duration", 3)),
+            hop_duration=int(orch_config.get("hop_duration", 2)),
+        )
+        result = normalize_detection_result(result)
+
+    global_prediction_label = prediction_to_label(
+        result.get("global_prediction_label", ""),
+        getattr(model, "id2label", None),
     )
-
-    # --- Download and convert to WAV ---
-    try:
-        clip_path = segment.download_as_wav(local_dir)
-    except Exception as e:
-        logger.warning(f"Failed to download segment: {e}")
-        return
-
-    start_timestamp = segment.start_iso
-    logger.info(
-        f"Processing clip: {os.path.basename(clip_path)}, "
-        f"start_timestamp={start_timestamp}"
+    global_confidence = float(result.get("global_confidence", 0.0))
+    positive_segments = count_positive_segments(
+        result, id2label=getattr(model, "id2label", None)
     )
-
-    # --- Run inference ---
-    result = model.detect_srkw_from_file(clip_path, model_config)
-    result.print_summary(verbose=False)
-
+    detected = is_positive_label(global_prediction_label)
     logger.info(
-        f"Inference: prediction={result.global_prediction}, "
-        f"confidence={result.global_confidence:.3f}, "
-        f"positive_segments={sum(result.local_predictions)}/{len(result.local_predictions)}",
+        f"Inference: prediction={global_prediction_label}, "
+        f"confidence={global_confidence:.3f}, "
+        f"positive_segments={positive_segments}/{len(result.get('local_predictions', []))}",
         extra={"custom_dimensions": {"Hydrophone ID": hls_hydrophone_id}},
     )
 
-    # Generate spectrogram only when it will be used.
-    if result.global_prediction == 1 or not orch_config["delete_local_wavs"]:
+    if detected or not orch_config["delete_local_wavs"]:
+        import spectrogram_visualizer
+
         spectrogram_path = spectrogram_visualizer.write_spectrogram(clip_path)
-        logger.debug(f"Generated spectrogram: {spectrogram_path}")
     else:
         spectrogram_path = None
 
-    if result.global_prediction == 1:
+    if detected:
         logger.info(
-            f"Orca detected (confidence={result.global_confidence:.3f})",
+            f"Whale call detected ({global_prediction_label}, confidence={global_confidence:.3f})",
             extra={"custom_dimensions": {"Hydrophone ID": hls_hydrophone_id}},
         )
-        if orch_config["upload_to_azure"]:
+        if orch_config["upload_to_azure"] and spectrogram_path is not None:
             uploaded = upload_detection_to_azure(
                 clip_path,
                 spectrogram_path,
@@ -622,10 +644,9 @@ def _process_segment(
                 blob_service_client,
                 cosmos_client,
                 logger,
+                id2label=getattr(model, "id2label", None),
             )
-            if orch_config.get(
-                "cleanup_azure_uploads", False
-            ):  # Used for local testing only
+            if orch_config.get("cleanup_azure_uploads", False):
                 cleanup_azure_uploads(
                     [uploaded],
                     blob_service_client,
@@ -636,17 +657,62 @@ def _process_segment(
 
     if orch_config["delete_local_wavs"]:
         os.remove(clip_path)
-        deleted = [clip_path]
         if spectrogram_path is not None:
             os.remove(spectrogram_path)
-            deleted.append(spectrogram_path)
-        logger.debug(f"Deleted local files: {', '.join(deleted)}")
+
+
+def _process_range(
+    stream_base: str,
+    start_unix: float,
+    end_unix: float,
+    segment_size: float,
+    local_dir: str,
+    model: Any,
+    orch_config: dict[str, Any],
+    blob_service_client: Any,
+    cosmos_client: Any,
+    logger: logging.Logger,
+    model_id: str,
+    max_segments: Optional[int] = None,
+) -> int:
+    """Download and process clips in the requested HLS time range."""
+    stream = get_date_range_stream()(
+        stream_base=stream_base,
+        polling_interval=segment_size,
+        start_unix_time=start_unix,
+        end_unix_time=end_unix,
+        wav_dir=local_dir,
+        overwrite_output=True,
+    )
+    logger.info(f"Found {len(stream.valid_folders)} HLS folders in date range")
+    clip_count = 0
+    while (
+        (max_segments is None or clip_count < max_segments)
+        and not stream.is_stream_over()
+        and stream.current_folder_index < len(stream.valid_folders)
+    ):
+        clip_start = stream.current_clip_start_time
+        try:
+            clip_path, start_timestamp, _ = stream.get_next_clip()
+        except Exception as e:
+            logger.warning(f"Failed to download clip at {clip_start}: {e}")
+            stream.current_clip_start_time = max(
+                stream.current_clip_start_time, clip_start + segment_size
+            )
+            continue
+        if clip_path is None:
+            continue
+        _process_clip(
+            clip_path, start_timestamp, model, orch_config, blob_service_client,
+            cosmos_client, logger, model_id,
+        )
+        clip_count += 1
+    return clip_count
 
 
 def run_loop(
-    orcasound_client: OrcasoundHLSClient,
+    stream_base: str,
     model: Any,
-    model_config: Any,
     orch_config: dict[str, Any],
     blob_service_client: Any,
     cosmos_client: Any,
@@ -655,7 +721,7 @@ def run_loop(
     max_live_iterations: Optional[int] = None,
     max_segments: Optional[int] = None,
 ) -> None:
-    """Main inference loop using Orcasound HLS segments and PODS-AI model."""
+    """Main inference loop using Orcasound HLS clips and the PODS-AI model."""
     local_dir = "wav_dir"
     os.makedirs(local_dir, exist_ok=True)
 
@@ -682,28 +748,12 @@ def run_loop(
             f"end_unix={end_unix}, segment_size={segment_size}"
         )
 
-        segments = orcasound_client.get_segments(
-            start_unix=start_unix,
-            end_unix=end_unix,
-            segment_size=segment_size,
+        clip_count = _process_range(
+            stream_base, start_unix, end_unix, segment_size, local_dir, model,
+            orch_config, blob_service_client, cosmos_client, logger, model_id,
+            max_segments=max_segments,
         )
-        if max_segments is not None:
-            segments = segments[:max_segments]
-
-        logger.info(f"Got {len(segments)} segments from date range")
-
-        for segment in segments:
-            _process_segment(
-                segment,
-                model,
-                model_config,
-                orch_config=orch_config,
-                blob_service_client=blob_service_client,
-                cosmos_client=cosmos_client,
-                logger=logger,
-                model_id=model_id,
-                local_dir=local_dir,
-            )
+        logger.info(f"Processed {clip_count} clips from date range")
 
     elif hls_stream_type == "LiveHLS":
 
@@ -725,28 +775,14 @@ def run_loop(
                 f"(now={now:.0f}, delay={live_delay_buffer}s)"
             )
 
-            segments = orcasound_client.get_segments(
-                start_unix=start_unix,
-                end_unix=end_unix,
-                segment_size=segment_size,
+            clip_count = _process_range(
+                stream_base, start_unix, end_unix, segment_size, local_dir, model,
+                orch_config, blob_service_client, cosmos_client, logger, model_id,
             )
 
             logger.info(
-                f"[iter {live_iteration_count}] LiveHLS poll: got {len(segments)} segments"
+                f"[iter {live_iteration_count}] LiveHLS poll: got {clip_count} clips"
             )
-
-            for segment in segments:
-                _process_segment(
-                    segment,
-                    model,
-                    model_config,
-                    orch_config,
-                    blob_service_client,
-                    cosmos_client,
-                    logger,
-                    model_id,
-                    local_dir,
-                )
 
             live_iteration_count += 1
             if max_live_iterations is not None and live_iteration_count >= max_live_iterations:
@@ -784,16 +820,15 @@ def main() -> int:
     )
     logger = setup_logger(app_insights_connection_string, log_level=args.log_level)
 
-    model, model_config = load_model(orch_config, logger)
+    model, _ = load_model(orch_config, logger)
     model_id = get_model_id(orch_config, os.getenv("PODSAI_RELEASE_VERSION"))
-    
+
     blob_service_client, cosmos_client = setup_azure_clients(orch_config)
-    orcasound_client = build_orcasound_client(orch_config)
+    stream_base = build_orcasound_stream_base(orch_config)
 
     run_loop(
-        orcasound_client,
+        stream_base,
         model,
-        model_config,
         orch_config,
         blob_service_client,
         cosmos_client,

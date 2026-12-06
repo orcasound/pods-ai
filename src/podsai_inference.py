@@ -468,16 +468,15 @@ class PodsAIInference(ModelInference):  # Inherit from ModelInference
         Run inference on a wav file using sliding window.
 
         Uses a sliding window approach with configurable segment and hop duration to match
-        the orcahello LiveInferenceOrchestrator behavior. Unlike FastAIModel which uses a
-        1-second hop and produces per-second outputs, this implementation uses a configurable
-        hop_duration (default 2 seconds) for efficiency.
+        the orcahello LiveInferenceOrchestrator behavior. A configurable hop_duration
+        (default 2 seconds) is used for efficiency.
 
         Args:
             wav_path: Path to wav file (typically 60 seconds long)
             segment_duration: Duration of each segment in seconds (default: 3)
             hop_duration: Hop size in seconds between segments (default: 2)
                          With hop_duration=2, a 60s audio produces ~29 confidence values.
-                         With hop_duration=1, a 60s audio produces ~58 confidence values (matching FastAI).
+                         With hop_duration=1, a 60s audio produces ~58 confidence values.
             threshold: Confidence threshold for positive (non-other) predictions (default: use instance value)
             min_num_positive_calls_threshold: Minimum distinct (non-adjacent) positive
                                              events for a global positive classification.

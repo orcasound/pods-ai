@@ -7,10 +7,10 @@ The two containers can run side-by-side in the same Kubernetes cluster without c
 
 ## Quick Start
 
-Build the image from the repo root (requires the `external/orcahello` submodule):
+Build the image from the repo root (requires both external submodules):
 
 ```bash
-git submodule update --init external/orcahello
+git submodule update --init external/orcahello external/orca-hls-utils
 docker build -f LiveInferenceSystem/Dockerfile -t pods-ai-live-inference-system .
 ```
 
@@ -84,13 +84,13 @@ The timestamp correction implementation follows the architecture described in th
 
 ## Example Configuration
 
-Similar to [aifororcas-livesystem config files](https://github.com/orcasound/aifororcas-livesystem/blob/main/InferenceSystem/config/Test/Positive/FastAI_DateRangeHLS_AndrewsBay.yml):
+Example OrcaHello inference configuration:
 
 ```yaml
+model_type: orcahello
+model_id: "orcasound/orcahello-srkw-detector-v1"
 model_hf_repo_id: "orcasound/orcahello-srkw-detector-v1"
 model_config_path: "./model/config.yaml"
-threshold: 0.5
-min_num_positive_calls_threshold: 2
 
 # Optional nested runtime overrides for quick experiments without editing
 # the model YAML stored in the model repo.
