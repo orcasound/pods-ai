@@ -10,14 +10,28 @@ import sys
 import time
 import uuid
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Optional
+
 import requests
+import yaml
+
+external_src = (
+    Path(__file__).resolve().parents[1]
+    / "external"
+    / "orcahello"
+    / "InferenceSystem"
+    / "src"
+)
+if external_src.exists() and str(external_src) not in sys.path:
+    sys.path.insert(0, str(external_src))
 
 from model_inference import get_model_inference
 from orca_hls import get_date_range_stream
 from pytz import timezone as pytz_tz
-from run_inference import build_tags_list
-
+from run_inference import PODSAI_MODEL_ID, build_tags_list, normalize_detection_result
+from model_revisions import LATEST_PODSAI_MODEL_REVISION, ORCAHELLO_MODEL_REVISION
+from model.types import DetectorInferenceConfig
 
 AZURE_STORAGE_ACCOUNT_NAME = "livemlaudiospecstorage"
 AZURE_STORAGE_AUDIO_CONTAINER_NAME = "audiowavs"
@@ -31,12 +45,62 @@ ORCASOUND_S3_BUCKET = "audio-orcasound-net"
 
 NEGATIVE_LABELS = {"abiotic", "other", "water", "vessel", "jingle", "human", "bird"}
 
-PODSAI_MODEL_ID = "davethaler/whale-call-detector"
-from model_revisions import LATEST_PODSAI_MODEL_REVISION
+ORCAHELLO_MODEL_ID = "orcasound/orcahello-srkw-detector-v1"
+
+
+def apply_model_config_overrides(
+    model_config: DetectorInferenceConfig,
+    overrides: dict[str, Any],
+    logger: Optional[logging.Logger] = None,
+) -> DetectorInferenceConfig:
+    """Apply nested model config overrides while preserving untouched values."""
+    if logger is None:
+        logger = logging.getLogger(__name__)
+
+    config_dict = model_config.as_dict()
+
+    def _deep_merge(base: dict[str, Any], incoming: dict[str, Any]) -> dict[str, Any]:
+        merged = dict(base)
+        """Recursively merge two dictionaries so custom config options are combined with defaults."""
+        for key, value in incoming.items():
+            if isinstance(value, dict) and isinstance(merged.get(key), dict):
+                merged[key] = _deep_merge(merged[key], value)
+            else:
+                merged[key] = value
+        return merged
+
+    for section, values in overrides.items():
+        if section not in config_dict:
+            logger.warning(f"model_config_overrides: unknown section '{section}', skipping")
+            continue
+        if not isinstance(values, dict):
+            logger.warning(
+                f"model_config_overrides: section '{section}' must be a dict, skipping"
+            )
+            continue
+        for key, val in values.items():
+            if key not in config_dict[section]:
+                logger.warning(
+                    f"model_config_overrides: unknown key '{section}.{key}', skipping"
+                )
+                continue
+            if isinstance(config_dict[section].get(key), dict) and isinstance(val, dict):
+                config_dict[section][key] = _deep_merge(
+                    config_dict[section][key],
+                    val,
+                )
+            else:
+                config_dict[section][key] = val
+
+    return DetectorInferenceConfig.from_dict(config_dict)
+
 
 def get_hydro_attributes_from_feed() -> dict:
     hydrophone_location_data = {}
     """Get the API data from the Orcasound feed."""
+    response = None
+    longitude = None
+    latitude = None
     try:
         response = requests.get("https://live.orcasound.net/api/json/feeds")
         response.raise_for_status()
@@ -46,19 +110,21 @@ def get_hydro_attributes_from_feed() -> dict:
             node_name = attributes.get("node_name")
             name = attributes.get("name")
             coordinates = attributes.get("location_point", {}).get("coordinates", [])
+            longitude_value = None
+            latitude_value = None
             if len(coordinates) == 2:
-                longitude, latitude = coordinates
+                longitude_value, latitude_value = coordinates
             hydrophone_location_data[node_name] = {
                 "id": node_name,
                 "name": name,
-                "longitude": float(longitude),
-                "latitude": float(latitude)
+                "longitude": float(longitude_value) if longitude_value is not None else None,
+                "latitude": float(latitude_value) if latitude_value is not None else None,
             }
     except requests.exceptions.HTTPError as err:
         print(f"HTTP Error occurred: {err}")
-        # Print the raw text/JSON from the server which often contains the real error logs
-        print("Server Response context:")
-        print(response.text)
+        if response is not None:
+            print("Server Response context:")
+            print(response.text)
     return hydrophone_location_data
 
 source_guid_to_location = get_hydro_attributes_from_feed()
@@ -86,17 +152,20 @@ def is_positive_label(label: str, negative_labels: Optional[set[str]] = None) ->
 
 
 def build_prediction_list(
-    result: dict[str, Any],
+    result: Any,
     id2label: Optional[dict[int, str]] = None,
     negative_labels: Optional[set[str]] = None,
 ) -> list[dict[str, Any]]:
     """Build CosmosDB prediction rows from PODS-AI per-segment output."""
+    result = normalize_detection_result(result)
     prediction_list: list[dict[str, Any]] = []
 
     local_predictions = result.get("local_predictions", [])
     local_confidences = result.get("local_confidences", [])
     hop_duration = float(result.get("hop_duration", 2.0))
     segment_duration = float(result.get("segment_duration", 3.0))
+    segment_start_times = result.get("segment_start_times")
+    segment_durations = result.get("segment_durations")
 
     for idx, (local_prediction, local_confidence) in enumerate(
         zip(local_predictions, local_confidences)
@@ -107,8 +176,16 @@ def build_prediction_list(
                 {
                     "id": idx,
                     "label": label,
-                    "startTime": idx * hop_duration,
-                    "duration": segment_duration,
+                    "startTime": (
+                        segment_start_times[idx]
+                        if segment_start_times is not None
+                        else idx * hop_duration
+                    ),
+                    "duration": (
+                        segment_durations[idx]
+                        if segment_durations is not None
+                        else segment_duration
+                    ),
                     "confidence": float(local_confidence),
                 }
             )
@@ -133,7 +210,7 @@ def get_model_id(
 def build_cosmosdb_metadata(
     audio_uri: str,
     image_uri: str,
-    result: dict[str, Any],
+    result: Any,
     timestamp_in_iso: str,
     source_guid: str,
     model_id: str,
@@ -141,6 +218,7 @@ def build_cosmosdb_metadata(
     negative_labels: Optional[set[str]] = None,
 ) -> dict[str, Any]:
     """Build a CosmosDB metadata document for PODS-AI multiclass output."""
+    result = normalize_detection_result(result)
     prediction_list = build_prediction_list(
         result,
         id2label=id2label,
@@ -249,30 +327,110 @@ def setup_logger(connection_string: Optional[str], log_level: str = "DEBUG") -> 
     return logger
 
 
-def load_model(orch_config: dict[str, Any], logger: logging.Logger) -> Any:
-    """Load PODS-AI model using the model_inference factory."""
-    model_path = orch_config.get("model_hf_repo_id", PODSAI_MODEL_ID)
-    model_revision = orch_config.get("model_hf_repo_revision", LATEST_PODSAI_MODEL_REVISION)
-    threshold = float(orch_config.get("threshold", 0.5))
-    min_num_positive_calls_threshold = int(
-        orch_config.get("min_num_positive_calls_threshold", 2)
-    )
-    device = orch_config.get("device")
+def _normalize_yaml_payload(raw_text: str) -> str:
+    """Strip common indentation so YAML blocks parse reliably when nested under Python strings."""
+    if not raw_text.strip():
+        return ""
 
+    lines = raw_text.splitlines()
+    nonempty = [line for line in lines if line.strip()]
+    if not nonempty:
+        return ""
+
+    indent_widths = [len(line) - len(line.lstrip(" \t")) for line in nonempty]
+    positive_indents = [indent for indent in indent_widths if indent > 0]
+    base_indent = min(positive_indents) if positive_indents else 0
+
+    normalized_lines: list[str] = []
+    for line in lines:
+        if not line.strip():
+            normalized_lines.append("")
+            continue
+
+        leading = len(line) - len(line.lstrip(" \t"))
+        if leading >= base_indent:
+            normalized_lines.append(line[base_indent:])
+        else:
+            normalized_lines.append(line)
+
+    return "\n".join(normalized_lines)
+
+
+def _load_model_config(config_path: str) -> DetectorInferenceConfig:
+    """Load DetectorInferenceConfig from YAML while tolerating indented block strings."""
+    if not os.path.exists(config_path):
+        return DetectorInferenceConfig.from_dict({})
+    try:
+        return DetectorInferenceConfig.from_yaml(config_path)
+    except Exception:
+        with open(config_path, "r", encoding="utf-8") as config_file:
+            raw_text = config_file.read()
+
+        normalized = _normalize_yaml_payload(raw_text)
+        payload = yaml.safe_load(normalized) if normalized.strip() else {}
+        return DetectorInferenceConfig.from_dict(payload or {})
+
+
+def load_model(orch_config: dict[str, Any], logger: logging.Logger) -> Any:
+    """Load the configured model and apply OrcaHello inference overrides when requested."""
+    model_type = orch_config.get("model_type")
+    if model_type is None:
+        configured_model_id = str(orch_config.get("model_id", ""))
+        configured_repo_id = str(orch_config.get("model_hf_repo_id", ""))
+        use_orcahello = (
+            "model_config_path" in orch_config
+            or "model_config_overrides" in orch_config
+            or configured_model_id.startswith("orcasound/orcahello")
+            or configured_repo_id.startswith("orcasound/orcahello")
+            or (not configured_model_id and not configured_repo_id)
+        )
+        model_type = "orcahello" if use_orcahello else "podsai"
+
+    if model_type == "orcahello":
+        model_config_path = str(orch_config.get("model_config_path", "./model/config.yaml"))
+        model_config = _load_model_config(model_config_path)
+
+        overrides = orch_config.get("model_config_overrides")
+        if overrides:
+            logger.info(f"Applying model config overrides: {overrides}")
+            model_config = apply_model_config_overrides(model_config, overrides, logger)
+
+        repo_id = orch_config.get("model_hf_repo_id", ORCAHELLO_MODEL_ID)
+        model_revision = orch_config.get("model_hf_repo_revision")
+        if model_revision is None and repo_id == ORCAHELLO_MODEL_ID:
+            model_revision = ORCAHELLO_MODEL_REVISION
+        logger.debug(f"Loading OrcaHello model from {repo_id}")
+        model_kwargs: dict[str, Any] = {
+            "model_type": "orcahello",
+            "model_path": repo_id,
+            "config": model_config.as_dict(),
+        }
+        if model_revision is not None:
+            model_kwargs["model_revision"] = model_revision
+        model = get_model_inference(**model_kwargs)
+        return model, model_config
+
+    if model_type != "podsai":
+        raise ValueError(f"Unsupported model_type: {model_type}")
+
+    model_path = orch_config.get("model_hf_repo_id", PODSAI_MODEL_ID)
+    model_revision = orch_config.get(
+        "model_hf_repo_revision", LATEST_PODSAI_MODEL_REVISION
+    )
     kwargs: dict[str, Any] = {
-        "threshold": threshold,
-        "min_num_positive_calls_threshold": min_num_positive_calls_threshold,
+        "threshold": float(orch_config.get("threshold", 0.5)),
+        "min_num_positive_calls_threshold": int(
+            orch_config.get("min_num_positive_calls_threshold", 2)
+        ),
         "model_revision": model_revision,
     }
-    if device:
+    if device := orch_config.get("device"):
         kwargs["device"] = device
-
     logger.debug(f"Loading PODS-AI model from {model_path}")
-    return get_model_inference(
-        model_type="podsai",
-        model_path=model_path,
-        **kwargs,
+    model = get_model_inference(
+        model_type="podsai", model_path=model_path, **kwargs
     )
+    return model, None
 
 
 def setup_azure_clients(orch_config: dict[str, Any]) -> tuple[Any, Any]:
@@ -303,7 +461,7 @@ def build_orcasound_stream_base(orch_config: dict[str, Any]) -> str:
 
 def upload_detection_to_azure(
     clip_path: str,
-    spectrogram_path: str,
+    spectrogram_path: Optional[str],
     result: dict[str, Any],
     start_timestamp: str,
     hls_hydrophone_id: str,
@@ -315,6 +473,8 @@ def upload_detection_to_azure(
     negative_labels: Optional[set[str]] = None,
 ) -> tuple[str, str, str]:
     """Upload detection assets and metadata for a positive multiclass detection."""
+    if spectrogram_path is None:
+        raise ValueError("spectrogram_path is required for Azure uploads")
 
     def _upload_or_skip_existing(blob_client: Any, file_path: str, blob_name: str) -> None:
         try:
@@ -368,6 +528,36 @@ def upload_detection_to_azure(
     return audio_clip_name, spectrogram_name, metadata["id"]
 
 
+def cleanup_azure_uploads(
+    uploaded_items: list[tuple[str, str, str]],
+    blob_service_client: Any,
+    cosmos_client: Any,
+    source_guid: str,
+    logger: logging.Logger,
+) -> None:
+    """Delete Azure assets created during a run after explicit confirmation."""
+    database = cosmos_client.get_database_client(COSMOSDB_DATABASE_NAME)
+    container = database.get_container_client(COSMOSDB_CONTAINER_NAME)
+    for audio_name, spectrogram_name, cosmos_id in uploaded_items:
+        print(
+            f"\nAbout to delete: {audio_name}, {spectrogram_name}, CosmosDB id={cosmos_id}"
+        )
+        if input("Confirm deletion? [y/N]: ").strip().lower() != "y":
+            logger.debug(f"Skipped cleanup for cosmos_id={cosmos_id}")
+            continue
+        blob_service_client.get_blob_client(
+            container=AZURE_STORAGE_AUDIO_CONTAINER_NAME, blob=audio_name
+        ).delete_blob()
+        logger.debug(f"Deleted audio blob: {audio_name}")
+        blob_service_client.get_blob_client(
+            container=AZURE_STORAGE_SPECTROGRAM_CONTAINER_NAME,
+            blob=spectrogram_name,
+        ).delete_blob()
+        logger.debug(f"Deleted spectrogram blob: {spectrogram_name}")
+        container.delete_item(item=cosmos_id, partition_key=source_guid)
+        logger.debug(f"Deleted CosmosDB doc: id={cosmos_id}")
+
+
 def count_positive_segments(
     result: dict[str, Any],
     id2label: Optional[dict[int, str]] = None,
@@ -398,21 +588,32 @@ def _process_clip(
 
     clip_datetime = datetime.strptime(start_timestamp, "%Y_%m_%d_%H_%M_%S")
     start_timestamp = clip_datetime.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    result = model.predict(
-        clip_path,
-        segment_duration=int(orch_config.get("segment_duration", 3)),
-        hop_duration=int(orch_config.get("hop_duration", 2)),
-    )
+    model_config = getattr(model, "inference_config", None)
+    if isinstance(model_config, DetectorInferenceConfig) and getattr(
+        model, "model", None
+    ) is not None:
+        detector_result = model.model.detect_srkw_from_file(
+            clip_path, model_config
+        )
+        detector_result.print_summary(verbose=False)
+        result = normalize_detection_result(detector_result)
+    else:
+        result = model.predict(
+            clip_path,
+            segment_duration=int(orch_config.get("segment_duration", 3)),
+            hop_duration=int(orch_config.get("hop_duration", 2)),
+        )
+        result = normalize_detection_result(result)
 
-    id2label = getattr(model, "id2label", None)
     global_prediction_label = prediction_to_label(
         result.get("global_prediction_label", ""),
-        id2label,
+        getattr(model, "id2label", None),
     )
     global_confidence = float(result.get("global_confidence", 0.0))
-    positive_segments = count_positive_segments(result, id2label=id2label)
+    positive_segments = count_positive_segments(
+        result, id2label=getattr(model, "id2label", None)
+    )
     detected = is_positive_label(global_prediction_label)
-
     logger.info(
         f"Inference: prediction={global_prediction_label}, "
         f"confidence={global_confidence:.3f}, "
@@ -433,7 +634,7 @@ def _process_clip(
             extra={"custom_dimensions": {"Hydrophone ID": hls_hydrophone_id}},
         )
         if orch_config["upload_to_azure"] and spectrogram_path is not None:
-            upload_detection_to_azure(
+            uploaded = upload_detection_to_azure(
                 clip_path,
                 spectrogram_path,
                 result,
@@ -443,8 +644,16 @@ def _process_clip(
                 blob_service_client,
                 cosmos_client,
                 logger,
-                id2label=id2label,
+                id2label=getattr(model, "id2label", None),
             )
+            if orch_config.get("cleanup_azure_uploads", False):
+                cleanup_azure_uploads(
+                    [uploaded],
+                    blob_service_client,
+                    cosmos_client,
+                    hls_hydrophone_id,
+                    logger,
+                )
 
     if orch_config["delete_local_wavs"]:
         os.remove(clip_path)
@@ -611,8 +820,8 @@ def main() -> int:
     )
     logger = setup_logger(app_insights_connection_string, log_level=args.log_level)
 
+    model, _ = load_model(orch_config, logger)
     model_id = get_model_id(orch_config, os.getenv("PODSAI_RELEASE_VERSION"))
-    model = load_model(orch_config, logger)
 
     blob_service_client, cosmos_client = setup_azure_clients(orch_config)
     stream_base = build_orcasound_stream_base(orch_config)

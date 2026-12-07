@@ -1,3 +1,5 @@
+# Copyright (c) PODS-AI contributors
+# SPDX-License-Identifier: MIT
 FROM ubuntu:26.04
 
 # System deps
@@ -18,27 +20,27 @@ ENV PATH="/root/.local/bin:$PATH"
 # Install Python deps via uv (dev group excluded — no pytest in prod image)
 # UV_PYTHON pins to 3.12 to match NumPy 2.5+ support
 WORKDIR /usr/src/install
+COPY ./src/model_revisions.py ./model_revisions.py
 COPY ./LiveInferenceSystem/pyproject.toml ./pyproject.toml
 COPY ./LiveInferenceSystem/uv.lock ./uv.lock
 ENV UV_PROJECT_ENVIRONMENT=/usr/src/venv
 ENV UV_PYTHON=3.12
 RUN uv python install 3.12 && uv sync --no-dev
 
-# Bake HuggingFace model into image cache at build time
-COPY ./src/model_revisions.py ./model_revisions.py
+# Bake the OrcaHello detector into the HuggingFace cache at build time.
 ENV HF_HOME=/usr/src/hf_cache
 ENV TRANSFORMERS_CACHE=/usr/src/hf_cache
 
 RUN <<'EOF'
 /usr/src/venv/bin/python - <<'PYCODE'
 from huggingface_hub import snapshot_download
-from model_revisions import LATEST_PODSAI_MODEL_REVISION
+from model_revisions import ORCAHELLO_MODEL_REVISION
 
 snapshot_download(
-    repo_id="davethaler/whale-call-detector",
+    repo_id="orcasound/orcahello-srkw-detector-v1",
     local_dir="/usr/src/hf_cache",
     local_dir_use_symlinks=False,
-    revision=LATEST_PODSAI_MODEL_REVISION,
+    revision=ORCAHELLO_MODEL_REVISION,
     ignore_patterns=[
         "checkpoint-*",
     ],
@@ -48,6 +50,7 @@ EOF
 
 # At runtime, never hit the network for the model
 ENV HF_HUB_OFFLINE=1
+ENV PYTHONPATH=/usr/src/app:${PYTHONPATH}
 
 # App working directory
 ARG PODSAI_RELEASE_VERSION
@@ -60,6 +63,10 @@ COPY ./src/ ./src/
 
 # HLS utilities required by LiveInferenceOrchestrator.py.
 COPY ./external/orca-hls-utils/src/orca_hls_utils/ ./external/orca-hls-utils/src/orca_hls_utils/
+
+# OrcaHello runtime modules used when an OrcaHello model is configured.
+COPY ./external/orcahello/InferenceSystem/src/ ./external/orcahello/InferenceSystem/src/
+COPY ./external/orcahello/InferenceSystem/model/config.yaml ./model/config.yaml
 
 ENTRYPOINT ["/usr/src/venv/bin/python3", "-u", "./src/LiveInferenceOrchestrator.py"]
 CMD []

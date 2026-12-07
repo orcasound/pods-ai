@@ -9,6 +9,14 @@ with patch("requests.get") as mock_feed:
     mock_feed.return_value.json.return_value = {"data": []}
     import LiveInferenceOrchestrator as orchestrator
 
+from model.types import DetectorInferenceConfig
+from run_inference import build_tags_list
+from external.orcahello.InferenceSystem.src.model.types import (
+    DetectionMetadata,
+    DetectionResult,
+    SegmentPrediction,
+)
+
 
 def test_get_model_id_appends_release_version() -> None:
     """The logged model ID should identify the deployed container release."""
@@ -105,7 +113,7 @@ def test_process_clip_uploads_utc_timestamp() -> None:
     """Local timestamps returned by the HLS stream are converted to UTC."""
     timestamp = 1736942400
     local_timestamp = datetime.fromtimestamp(timestamp).strftime("%Y_%m_%d_%H_%M_%S")
-    model = Mock()
+    model = Mock(spec=["predict"])
     model.predict.return_value = {
         "global_prediction_label": "resident", "global_confidence": 0.9,
         "local_predictions": [],
@@ -136,10 +144,8 @@ def test_orcasound_attributes_pulled_from_feed(mock_get) -> None:
                 "attributes": {
                     "name": "Andrews Bay",
                     "node_name": "rpi_andrews_bay",
-                    "location_point": {
-                        "coordinates": [-123.166408, 48.546653]
-                    }
-                }
+                    "location_point": {"coordinates": [-123.166408, 48.546653]},
+                },
             }
         ]
     }
@@ -190,6 +196,237 @@ def test_build_prediction_list_filters_negative_labels() -> None:
     assert predictions[1]["startTime"] == 4.0
 
 
+def test_apply_model_config_overrides_deep_merges_nested_values() -> None:
+    """Nested model config overrides should override only the targeted keys."""
+    base = DetectorInferenceConfig.from_dict(
+        {"inference": {"max_batch_size": 16, "window_hop_s": 2.0}, "global_prediction": {"pred_global_threshold": 0.5}}
+    )
+    overrides = {
+        "inference": {"max_batch_size": 8},
+        "global_prediction": {"pred_global_threshold": 0.8},
+    }
+
+    result = orchestrator.apply_model_config_overrides(base, overrides)
+
+    assert result.inference.max_batch_size == 8
+    assert result.inference.window_hop_s == 2.0
+    assert result.global_prediction.pred_global_threshold == 0.8
+
+
+def test_apply_model_config_overrides_skips_unknown_custom_sections() -> None:
+    """Only supported DetectorInferenceConfig sections should be accepted."""
+    base = DetectorInferenceConfig.from_dict(
+        {"inference": {"max_batch_size": 16}, "global_prediction": {"pred_global_threshold": 0.5}}
+    )
+    overrides = {"custom": {"foo": "bar"}, "inference": {"max_batch_size": 8}}
+    logger = Mock()
+
+    result = orchestrator.apply_model_config_overrides(base, overrides, logger)
+
+    assert result.inference.max_batch_size == 8
+    logger.warning.assert_any_call("model_config_overrides: unknown section 'custom', skipping")
+
+
+def test_load_model_uses_yaml_config_loader_and_applies_overrides(tmp_path) -> None:
+    """Model config should load through DetectorInferenceConfig.from_yaml before overrides are applied."""
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(
+        """
+        ## test config
+        inference:
+          window_s: 3.0
+          window_hop_s: 2.0
+          max_batch_size: 8
+          strict_segments: true
+        global_prediction:
+          pred_global_threshold: 0.6
+        """.strip()
+    )
+    orch_config = {
+        "model_config_path": str(config_path),
+        "model_hf_repo_id": "custom/model",
+        "model_config_overrides": {
+            "inference": {"max_batch_size": 4},
+            "global_prediction": {"pred_global_threshold": 0.8},
+        },
+    }
+    logger = Mock()
+
+    class DummyModel:
+        _device = "cpu"
+        _dtype = "float32"
+
+        def eval(self):
+            return self
+
+    with patch(
+        "LiveInferenceOrchestrator.get_model_inference",
+        return_value=DummyModel(),
+    ) as mock_get_model:
+        model, model_config = orchestrator.load_model(orch_config, logger)
+
+    assert model._device == "cpu"
+    assert model_config.inference.window_s == 3.0
+    assert model_config.inference.max_batch_size == 4
+    assert model_config.global_prediction.pred_global_threshold == 0.8
+    assert mock_get_model.call_args.kwargs["config"]["inference"]["max_batch_size"] == 4
+    assert (
+        mock_get_model.call_args.kwargs["config"]["global_prediction"]["pred_global_threshold"]
+        == 0.8
+    )
+    assert mock_get_model.call_args.kwargs["model_path"] == "custom/model"
+    assert mock_get_model.call_args.kwargs["model_type"] == "orcahello"
+    assert "model_revision" not in mock_get_model.call_args.kwargs
+
+
+def test_load_model_uses_default_config_path_when_omitted() -> None:
+    """Legacy orch_config should load defaults from the established config path."""
+    orch_config = {}
+    logger = Mock()
+
+    class DummyModel:
+        _device = "cpu"
+        _dtype = "float32"
+
+        def eval(self):
+            return self
+
+    with (
+        patch.object(
+            orchestrator,
+            "_load_model_config",
+            wraps=orchestrator._load_model_config,
+        ) as mock_load_config,
+        patch(
+            "LiveInferenceOrchestrator.get_model_inference",
+            return_value=DummyModel(),
+        ) as mock_get_model,
+    ):
+        model, model_config = orchestrator.load_model(orch_config, logger)
+
+    mock_load_config.assert_called_once_with("./model/config.yaml")
+    assert model._device == "cpu"
+    assert model_config.as_dict() == DetectorInferenceConfig.from_dict({}).as_dict()
+    assert mock_get_model.call_args.kwargs["model_path"] == orchestrator.ORCAHELLO_MODEL_ID
+    assert (
+        mock_get_model.call_args.kwargs["model_revision"]
+        == orchestrator.ORCAHELLO_MODEL_REVISION
+    )
+
+
+def test_load_model_uses_podsai_factory_for_main_model_config() -> None:
+    """Main's PODS-AI model configs continue to use the PODS-AI inference factory."""
+    orch_config = {
+        "model_id": "davethaler/whale-call-detector",
+        "model_hf_repo_id": "/usr/src/hf_cache",
+        "model_hf_repo_revision": "revision",
+        "threshold": 0.7,
+        "min_num_positive_calls_threshold": 3,
+        "device": "cpu",
+    }
+    logger = Mock()
+    model = Mock()
+
+    with patch.object(
+        orchestrator, "get_model_inference", return_value=model
+    ) as mock_get_model:
+        loaded_model, model_config = orchestrator.load_model(orch_config, logger)
+
+    assert loaded_model is model
+    assert model_config is None
+    mock_get_model.assert_called_once_with(
+        model_type="podsai",
+        model_path="/usr/src/hf_cache",
+        threshold=0.7,
+        min_num_positive_calls_threshold=3,
+        model_revision="revision",
+        device="cpu",
+    )
+
+
+def test_load_model_config_returns_defaults_for_missing_file(tmp_path) -> None:
+    """A missing model config file should retain DetectorInferenceConfig defaults."""
+    model_config = orchestrator._load_model_config(str(tmp_path / "missing.yaml"))
+
+    assert isinstance(model_config, DetectorInferenceConfig)
+    assert model_config.inference.max_batch_size == DetectorInferenceConfig.from_dict(
+        {}
+    ).inference.max_batch_size
+
+
+def test_load_model_config_returns_detector_config_from_yaml_file(tmp_path) -> None:
+    """The YAML loader should produce a DetectorInferenceConfig instance even when file content is indented."""
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(
+        """
+        inference:
+          window_s: 5.0
+          window_hop_s: 1.0
+          max_batch_size: 12
+        global_prediction:
+          pred_global_threshold: 0.9
+        """.strip()
+    )
+
+    model_config = orchestrator._load_model_config(str(config_path))
+
+    assert isinstance(model_config, DetectorInferenceConfig)
+    assert model_config.inference.window_s == 5.0
+    assert model_config.inference.window_hop_s == 1.0
+    assert model_config.inference.max_batch_size == 12
+    assert model_config.global_prediction.pred_global_threshold == 0.9
+
+
+def test_process_clip_uses_loaded_orcahello_config() -> None:
+    """OrcaHello inference uses the configured detector settings."""
+    detector_model = Mock()
+    detector_result = Mock(
+        global_prediction=0,
+        global_confidence=0.7,
+        local_predictions=[0],
+        local_confidences=[0.7],
+        segment_predictions=[],
+    )
+    detector_model.detect_srkw_from_file.return_value = detector_result
+    model = Mock()
+    model.model = detector_model
+    model_config = DetectorInferenceConfig.from_dict(
+        {
+            "inference": {"window_s": 3.0, "window_hop_s": 1.5},
+            "global_prediction": {"pred_global_threshold": 0.8},
+        }
+    )
+    model.inference_config = model_config
+    config = {
+        "hls_hydrophone_id": "test",
+        "delete_local_wavs": True,
+        "upload_to_azure": False,
+    }
+    logger = Mock()
+
+    with patch("LiveInferenceOrchestrator.os.remove"):
+        orchestrator._process_clip(
+            "clip.wav",
+            "2026_01_01_00_00_00",
+            model,
+            config,
+            None,
+            None,
+            logger,
+            "model",
+        )
+
+    detector_model.detect_srkw_from_file.assert_called_once_with(
+        "clip.wav", model_config
+    )
+    assert model_config.inference.window_hop_s == 1.5
+    assert model_config.global_prediction.pred_global_threshold == 0.8
+    assert not any(
+        call.args[0].startswith("Whale call detected")
+        for call in logger.info.call_args_list
+    )
+
+
 def test_build_cosmosdb_metadata_includes_multiclass_fields() -> None:
     """Metadata should include global prediction label, positive segment list, and tags."""
     result = {
@@ -221,6 +458,57 @@ def test_build_cosmosdb_metadata_includes_multiclass_fields() -> None:
     assert metadata["tags"] == "transient;water"
 
 
+def test_build_cosmosdb_metadata_accepts_orcahello_detection_result() -> None:
+    """OrcaHello results should preserve positive segment timing and SRKW metadata."""
+    result = DetectionResult(
+        local_predictions=[1, 0, 1],
+        local_confidences=[0.9, 0.2, 0.8],
+        segment_predictions=[
+            SegmentPrediction(start_time_s=0.5, duration_s=2.0, confidence=0.9),
+            SegmentPrediction(start_time_s=1.5, duration_s=2.0, confidence=0.2),
+            SegmentPrediction(start_time_s=3.0, duration_s=1.0, confidence=0.8),
+        ],
+        global_prediction=1,
+        global_confidence=0.85,
+        metadata=DetectionMetadata(
+            wav_file_path="clip.wav",
+            file_duration_s=4.0,
+            processing_time_s=0.5,
+        ),
+    )
+
+    metadata = orchestrator.build_cosmosdb_metadata(
+        audio_uri="audio-uri",
+        image_uri="image-uri",
+        result=result,
+        timestamp_in_iso="2026-01-01T00:00:00Z",
+        source_guid="unknown_feed",
+        model_id="orcahello-model",
+    )
+
+    assert metadata["globalPredictionLabel"] == "resident"
+    assert metadata["whaleFoundConfidence"] == 85.0
+    assert metadata["tags"] == "srkw;other"
+    assert orchestrator.build_prediction_list(result)[0]["startTime"] == 0.5
+    assert build_tags_list(result) == ["srkw", "other"]
+    assert metadata["predictions"] == [
+        {
+            "id": 0,
+            "label": "resident",
+            "startTime": 0.5,
+            "duration": 2.0,
+            "confidence": 0.9,
+        },
+        {
+            "id": 2,
+            "label": "resident",
+            "startTime": 3.0,
+            "duration": 1.0,
+            "confidence": 0.8,
+        },
+    ]
+
+
 def test_build_cosmosdb_metadata_comments_appends_dominant_extra_class() -> None:
     """comments field should append the most common vessel/human/jingle/bird label when it differs from the global prediction."""
     result = {
@@ -242,6 +530,7 @@ def test_build_cosmosdb_metadata_comments_appends_dominant_extra_class() -> None
     )
 
     # Tags should only include srkw (positive label) and negative local (vessel)
+
     assert metadata["tags"] == "srkw;vessel"
 
 
@@ -290,10 +579,7 @@ def test_upload_detection_to_azure_skips_existing_blobs(tmp_path) -> None:
     spectrogram_blob_client = Mock()
     spectrogram_blob_client.upload_blob.side_effect = BlobAlreadyExistsError()
     blob_service_client = Mock()
-    blob_service_client.get_blob_client.side_effect = [
-        audio_blob_client,
-        spectrogram_blob_client,
-    ]
+    blob_service_client.get_blob_client.side_effect = [audio_blob_client, spectrogram_blob_client]
 
     container = Mock()
     database = Mock()
