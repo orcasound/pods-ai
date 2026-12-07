@@ -8,6 +8,7 @@ Usage:
     python run_inference.py sample.wav
     python run_inference.py sample.wav --model podsai --model-path /path/to/podsai-model
     python run_inference.py sample.wav --model-path podsai.onnx
+    python run_inference.py sample.wav --model fastai --model-path ../model
     python run_inference.py --node-name rpi_sunset_bay --end-timestamp-str 2025_01_15_12_30_00_PST
 
 ONNX inference requires the optional dependencies in requirements-onnx.txt.
@@ -191,9 +192,11 @@ def run_inference(wav_path: str, model_type: str = "podsai",
 
     Args:
         wav_path: Path to the wav file.
-        model_type: Type of model to use ('podsai' or 'orcahello').
+        model_type: Type of model to use ('podsai', 'multispecies_cetacean',
+                    'fastai', or 'orcahello').
         model_path: Path to the model directory or HuggingFace Hub model ID.
-                    Defaults to 'orcasound/orcahello-srkw-detector-v1' for orcahello
+                    Required for podsai. Defaults to './model' for fastai,
+                    'orcasound/orcahello-srkw-detector-v1' for orcahello,
                     and PODSAI_MODEL_ID for podsai.
         model_revision: Git commit hash to pin the HuggingFace Hub model revision.
                         Only used when model_path is a Hub model ID (not a local path).
@@ -229,7 +232,40 @@ def run_inference(wav_path: str, model_type: str = "podsai",
     positive_segments: list[dict[str, Any]] = []
     global_prediction_labels: list[str] = []
 
-    if model_type == "orcahello":
+    if model_type == "fastai":
+        if model_path is None:
+            model_path = "./model"
+        model = (
+            inference_model
+            if inference_model is not None
+            else get_model_inference(model_type="fastai", model_path=model_path)
+        )
+
+        start_time = time.perf_counter()
+        result = model.predict(wav_path)
+        predict_time = time.perf_counter() - start_time
+        local_predictions = result.get("local_predictions", [])
+        local_confidences = result.get("local_confidences", [])
+        hop_duration = float(result.get("hop_duration", 1.0))
+        segment_duration = float(result.get("segment_duration", 3.0))
+        # local_confidences that exceed the threshold (resident windows).
+        resident_prob = float(result.get("global_confidence", 0.0))
+        other_prob = round(1.0 - resident_prob, 4)
+
+        probabilities: dict[str, float] = {
+            "other": other_prob,
+            "resident": round(resident_prob, 4),
+        }
+        local_prediction_labels = [
+            "resident" if int(local_prediction) == 1 else "other"
+            for local_prediction in result.get("local_predictions", [])
+        ]
+        global_prediction = result.get("global_prediction", 0)
+        global_prediction_label = "resident" if global_prediction else "other"
+        global_prediction_labels = [global_prediction_label] if global_prediction_label == "resident" else []
+        global_confidence = resident_prob
+
+    elif model_type == "orcahello":
         if model_path is None:
             model_path = "orcasound/orcahello-srkw-detector-v1"
         model = (
@@ -271,12 +307,12 @@ def run_inference(wav_path: str, model_type: str = "podsai",
         global_prediction_labels = [global_prediction_label] if global_prediction_label == "resident" else []
         global_confidence = resident_prob
 
-    elif model_type == "podsai":
-        if model_variant not in {"ast", "wav2vec2"}:
+    elif model_type in {"podsai", "multispecies_cetacean"}:
+        if model_type == "podsai" and model_variant not in {"ast", "wav2vec2"}:
             raise ValueError(
                 f"Unknown PODS-AI model variant: {model_variant!r}. Use 'ast' or 'wav2vec2'."
             )
-        if model_path is None:
+        if model_type == "podsai" and model_path is None:
             model_path = PODSAI_MODEL_ID
             if model_revision is None:
                 if model_variant == "wav2vec2":
@@ -284,9 +320,18 @@ def run_inference(wav_path: str, model_type: str = "podsai",
                 else:
                     model_revision = LATEST_PODSAI_MODEL_REVISION
 
+        if model_type == "multispecies_cetacean" and model_path is None:
+            raise ValueError(
+                "model_path is required for multispecies_cetacean inference"
+            )
+
         if inference_model is not None:
             model = inference_model
-        elif isinstance(model_path, str) and model_path.lower().endswith(".onnx"):
+        elif (
+            model_type == "podsai"
+            and isinstance(model_path, str)
+            and model_path.lower().endswith(".onnx")
+        ):
             effective_feature_extractor = feature_extractor or PODSAI_MODEL_ID
             effective_revision = model_revision
             if feature_extractor is None and effective_revision is None:
@@ -299,7 +344,7 @@ def run_inference(wav_path: str, model_type: str = "podsai",
             )
         else:
             model = get_model_inference(
-                model_type="podsai",
+                model_type=model_type,
                 model_path=model_path,
                 model_revision=model_revision,
             )
@@ -345,7 +390,8 @@ def run_inference(wav_path: str, model_type: str = "podsai",
 
     else:
         raise ValueError(
-            f"Unknown model type: {model_type!r}. Use 'podsai' or 'orcahello'."
+            f"Unknown model type: {model_type!r}. Use 'podsai', "
+            "'multispecies_cetacean', 'fastai', or 'orcahello'."
         )
 
     return {
@@ -391,7 +437,7 @@ def print_results(results: dict, model_type: str) -> None:
     if local_predictions and local_confidences:
         print(f"\nSegments: {len(local_predictions)} total")
 
-        if model_type == "podsai":
+        if model_type in {"podsai", "multispecies_cetacean"}:
             positive_segments_count = results.get("positive_segments_count", 0)
             print(f"Positive segments: {positive_segments_count}/{len(local_predictions)}")
 
@@ -403,7 +449,7 @@ def print_results(results: dict, model_type: str) -> None:
                 start_seconds = idx * hop_duration
                 print(f"  +{start_seconds:.1f}s: {pred_label} (whale confidence: {conf:.3f})")
         else:
-            # OrcaHello uses binary predictions (0=other, 1=resident).
+            # FastAI and OrcaHello use binary predictions (0=other, 1=resident).
             for idx, (pred, conf) in enumerate(zip(local_predictions, local_confidences)):
                 start_seconds = idx * hop_duration
                 pred_label = "resident" if int(pred) == 1 else "other"
@@ -468,10 +514,11 @@ def main() -> int:
     parser.add_argument(
         "--model",
         default="podsai",
-        choices=("podsai", "orcahello"),
         help=(
             "Model type to use (default: podsai). "
             "podsai: 8-class model (water, resident, transient, humpback, vessel, jingle, human, bird). "
+            "multispecies_cetacean: V2 trigger/source/ecotype AST model. "
+            "fastai: 2-class model (other, resident). "
             "orcahello: 2-class SRKW detector (other, resident) using the OrcaHello ResNet50 model."
         ),
     )
@@ -489,6 +536,7 @@ def main() -> int:
         default=None,
         help=(
             "Path to model directory, HuggingFace Hub model ID, or PODS-AI ONNX file. "
+            "Defaults to ./model for --model fastai. "
             "Defaults to orcasound/orcahello-srkw-detector-v1 for --model orcahello. "
             f"Defaults to {PODSAI_MODEL_ID!r} for --model podsai."
         ),

@@ -18,6 +18,8 @@ A "correct" identification means:
   - For custom, podsai, and oldpodsai, the actual category is present in the model's
     multi-label prediction set (with a single-label fallback for older models).
     Abiotic samples also accept water, vessel, or jingle predictions.
+  - For multispecies, whale classes use exact matching while all non-whale
+    categories are evaluated as the model's collapsed ``other`` class.
 
 For each whale class X (resident, transient, humpback):
   - X false positives are samples predicted as X when the correct label was not X.
@@ -37,11 +39,6 @@ from model_revisions import (
     PODSAI_WAV2VEC2_MODEL_REVISION,
 )
 from run_inference import run_inference
-from testing_dataset import (
-    DEFAULT_DATASET_METADATA_FILENAME,
-    TestingDatasetMetadata,
-    load_testing_dataset_metadata,
-)
 
 RESIDENT_LABEL = "resident"
 ABIOTIC_LABELS = {"abiotic", "water", "vessel", "jingle"}
@@ -63,6 +60,7 @@ MODEL_TYPE_TO_INFERENCE_TYPE = {
     "orcahello": "orcahello",
     "oldpodsai": "podsai",
     "podsai": "podsai",
+    "multispecies": "multispecies_cetacean",
 }
 CUSTOM_MODEL_TYPE = "podsai"
 DEFAULT_MODELS = "orcahello,oldpodsai,podsai"
@@ -85,7 +83,6 @@ class ModelResult:
     """Accumulated results for a single model across all test samples."""
 
     model_type: str
-    variant: str = "default"
     total: int = 0
     correct: int = 0
     false_positives: int = 0
@@ -222,7 +219,6 @@ class ModelResult:
 
 
 def get_category_from_path(wav_path: Path, wav_dir: Path) -> str:
-    """Return the category directory containing a WAV file."""
     relative_path = wav_path.relative_to(wav_dir)
     if len(relative_path.parts) != 2:
         return None
@@ -269,7 +265,13 @@ def load_test_samples(wav_dir: Path, max_samples: Optional[int] = None,
 
 def is_exact_match_model(model_type: str) -> bool:
     """Return whether a model uses exact category membership for correctness."""
-    return model_type in {"custom", "podsai", "oldpodsai"}
+    return model_type in {
+        "custom",
+        "podsai",
+        "oldpodsai",
+        "multispecies",
+        "multispecies_cetacean",
+    }
 
 
 def parse_model_spec(spec: str) -> tuple[str, str, Optional[str]]:
@@ -297,64 +299,6 @@ def parse_model_spec(spec: str) -> tuple[str, str, Optional[str]]:
         )
     return model, MODEL_TYPE_TO_INFERENCE_TYPE[model], None
 
-def parse_orcahello_variant(spec: str) -> tuple[str, dict]:
-    """Parse NAME=STRATEGY[:TOP_K] into a display name and config."""
-    if spec.strip() == "default":
-        return "default", None
-
-    if "=" not in spec:
-        raise ValueError(
-            f"invalid OrcaHello variant {spec!r}; "
-            "expected NAME=STRATEGY[:TOP_K]"
-        )
-
-    name, settings = spec.split("=", 1)
-    name = name.strip()
-    settings = settings.strip()
-
-    if not name or name == "default":
-        raise ValueError("OrcaHello variant name must not be empty or 'default'")
-
-    parts = settings.split(":")
-    strategy = parts[0].strip()
-
-    if strategy not in {"mean_thresholded", "mean_top_k"}:
-        raise ValueError(
-            f"invalid aggregation strategy {strategy!r}; "
-            "expected mean_thresholded or mean_top_k"
-        )
-
-    if strategy == "mean_thresholded":
-        if len(parts) != 1:
-            raise ValueError(
-                "mean_thresholded does not accept a top_k value"
-            )
-        global_config = {
-            "aggregation_strategy": strategy,
-        }
-
-    else:
-        if len(parts) != 2:
-            raise ValueError(
-                "mean_top_k requires a positive top_k value, "
-                "for example top3=mean_top_k:3"
-            )
-        try:
-            top_k = int(parts[1])
-        except ValueError as exc:
-            raise ValueError(
-                f"invalid top_k value in {spec!r}"
-            ) from exc
-
-        if top_k <= 0:
-            raise ValueError("top_k must be a positive integer")
-
-        global_config = {
-            "aggregation_strategy": strategy,
-            "mean_top_k": top_k,
-        }
-
-    return name, {"global_prediction": global_config}
 
 def resolve_custom_model_path(model_path: str) -> tuple[str, bool]:
     """Validate and normalize a custom model path or Hugging Face ID.
@@ -448,6 +392,10 @@ def is_correct_prediction(
         True when the prediction is correct under the model-specific summary rules.
     """
     labels = predicted_labels or [predicted_label]
+    if model_type in {"multispecies", "multispecies_cetacean"}:
+        if actual_label in BACKGROUND_LABELS:
+            return not WHALE_CLASS_NAMES.intersection(labels)
+        return actual_label in labels
     if is_exact_match_model(model_type):
         if actual_label == "abiotic":
             return bool(ABIOTIC_LABELS.intersection(labels))
@@ -480,7 +428,6 @@ def evaluate_model(
     model_revision: Optional[str] = None,
     result_model_type: Optional[str] = None,
     inference_model: Optional[Any] = None,
-    model_variant: Optional[str] = "default",
 ) -> ModelResult:
     """
     Run a model against all test samples and accumulate results.
@@ -496,13 +443,12 @@ def evaluate_model(
         result_model_type: Optional display name to store in ModelResult.model_type.
                            If omitted, model_type is used.
         inference_model: Optional preloaded model inference instance to reuse.
-        model_variant: Optional model configuration to overwrite the default.
 
     Returns:
         ModelResult with counts of correct, false positive, and false negative predictions,
         plus timing information for predict() calls.
     """
-    result = ModelResult(model_type=result_model_type or model_type, variant = model_variant, total=len(wav_paths))
+    result = ModelResult(model_type=result_model_type or model_type, total=len(wav_paths))
     display_model_type = result.model_type
 
     for wav_path in wav_paths:
@@ -600,7 +546,7 @@ def print_confusion_matrix(result: ModelResult) -> None:
     col_width = max(max(len(label) for label in predicted_labels), widest_total) + MATRIX_CELL_PADDING
     row_label_width = max(len(label) for label in all_labels) + MATRIX_CELL_PADDING
 
-    print(f"Confusion Matrix for {result.model_type} {result.variant} (rows=actual, cols=predicted):")
+    print(f"Confusion Matrix for {result.model_type} (rows=actual, cols=predicted):")
     print(f"{'':>{row_label_width}}", end="")
     for label in predicted_labels:
         print(f"{label:>{col_width}}", end="")
@@ -616,10 +562,7 @@ def print_confusion_matrix(result: ModelResult) -> None:
         print()
 
 
-def print_summary(
-    results: list[ModelResult],
-    dataset_metadata: Optional[TestingDatasetMetadata] = None,
-) -> None:
+def print_summary(results: list[ModelResult]) -> None:
     """
     Print a formatted comparison table for all model results.
 
@@ -628,7 +571,7 @@ def print_summary(
     """
     class_column_format = " {:>7} {:>7}"
     header = (
-        f"{'Model':<15} {'Variant':<15} {'Evaluated':>9} {'Correct':>9} {'Accuracy':>9} {'F1':>7}"
+        f"{'Model':<15} {'Evaluated':>9} {'Correct':>9} {'Accuracy':>9} {'F1':>7}"
         f"{class_column_format.format('RFP%', 'RFN%')}"
         f"{class_column_format.format('TFP%', 'TFN%')}"
         f"{class_column_format.format('HFP%', 'HFN%')}"
@@ -638,10 +581,6 @@ def print_summary(
     print()
     print(separator)
     print("Model Comparison Summary")
-    if dataset_metadata is not None:
-        print(f"dataset_version: {dataset_metadata.dataset_version}")
-        if dataset_metadata.git_tag:
-            print(f"dataset_git_tag: {dataset_metadata.git_tag}")
     print(separator)
     print(header)
     print("-" * len(header))
@@ -663,7 +602,7 @@ def print_summary(
             )
 
         print(
-            f"{r.model_type:<15} {r.variant:<15} {evaluated:>9} {r.correct:>9} {accuracy:>9} {whale_f1:>7}"
+            f"{r.model_type:<15} {evaluated:>9} {r.correct:>9} {accuracy:>9} {whale_f1:>7}"
             f"{''.join(class_stats)} {avg_time:>10}"
         )
         if r.skipped:
@@ -675,6 +614,7 @@ def print_summary(
     print("  Accuracy     = Correct / Evaluated")
     print("  Correct      = orcahello: resident vs other; oldpodsai/podsai/custom: category in prediction set")
     print("                 abiotic also accepts water, vessel, or jingle")
+    print("                 multispecies: exact whale class or collapsed non-whale 'other'")
     print("  F1           = macro F1 over humpback, resident, and transient classes that are present")
     print("  [R|T|H]FP%   = among non-[R|T|H] samples, fraction predicted as that class")
     print("  [R|T|H]FN%   = among actual samples of that class, fraction predicted as another class")
@@ -705,15 +645,6 @@ def main() -> int:
         help="Root directory containing testing WAV files (default: output/testing-wav).",
     )
     parser.add_argument(
-        "--dataset-metadata",
-        default=None,
-        metavar="JSON_PATH",
-        help=(
-            "Optional JSON metadata sidecar containing git_tag. "
-            "The tag must use TestingDataset.vMAJOR.MINOR.PATCH format."
-        ),
-    )
-    parser.add_argument(
         "--models",
         default=DEFAULT_MODELS,
         help=(
@@ -741,6 +672,24 @@ def main() -> int:
         ),
     )
     parser.add_argument(
+        "--multispecies-model-path",
+        default=None,
+        metavar="PATH_OR_HF_ID",
+        help=(
+            "Standalone multispecies-cetacean V2 checkpoint directory or "
+            "Hugging Face repository ID. Required when multispecies is in --models."
+        ),
+    )
+    parser.add_argument(
+        "--multispecies-model-revision",
+        default=None,
+        metavar="REVISION",
+        help=(
+            "Optional revision for a multispecies Hugging Face checkpoint. "
+            "Ignored for local directories."
+        ),
+    )
+    parser.add_argument(
         "--orcahello-model-path",
         default="orcasound/orcahello-srkw-detector-v1",
         help=(
@@ -756,19 +705,6 @@ def main() -> int:
         help=(
             "Hugging Face revision for the OrcaHello model. "
             "Only used when --orcahello-model-path is a Hub model ID."
-        ),
-    )
-    parser.add_argument(
-        "--orcahello-variant",
-        action="append",
-        default=None,
-        metavar="NAME=STRATEGY[:TOP_K]",
-        help=(
-            "OrcaHello configuration variant to evaluate. "
-            "Can be specified multiple times. "
-            "Use '--orcahello-variant default' to include the default config in the comparison. "
-            "Examples: thresholded=mean_thresholded, "
-            "top3=mean_top_k:3."
         ),
     )
     parser.add_argument(
@@ -834,26 +770,17 @@ def main() -> int:
                 "--custom-model-revision requires custom in --models or "
                 "--custom-model-path"
             )
+        if args.multispecies_model_path is not None and "multispecies" not in models:
+            models.append("multispecies")
+        if (
+            args.multispecies_model_revision is not None
+            and "multispecies" not in models
+        ):
+            raise ValueError(
+                "--multispecies-model-revision requires multispecies in --models "
+                "or --multispecies-model-path"
+            )
         parsed_models = [parse_model_spec(model) for model in models]
-
-        # Handle variants of orcahello given different aggregation strategies.
-        orcahello_variants = []
-        if args.orcahello_variant:
-            if "orcahello" not in models:
-                raise ValueError(
-                    "--orcahello-variant requires orcahello in --models"
-                )
-
-            orcahello_variants = [
-                parse_orcahello_variant(spec)
-                for spec in args.orcahello_variant
-            ]
-
-            variant_names = [name for name, _ in orcahello_variants]
-
-            if len(variant_names) != len(set(variant_names)):
-                raise ValueError("OrcaHello variant names must be unique")
-
         seen_models: set[str] = set()
         for display_name, _, _ in parsed_models:
             if display_name in seen_models:
@@ -866,12 +793,23 @@ def main() -> int:
             raise ValueError(
                 "custom is listed in --models but --custom-model-path was not provided"
             )
+        if "multispecies" in seen_models and args.multispecies_model_path is None:
+            raise ValueError(
+                "multispecies is listed in --models but "
+                "--multispecies-model-path was not provided"
+            )
         custom_path = None
         custom_path_is_local = False
         if args.custom_model_path is not None:
             custom_path, custom_path_is_local = resolve_custom_model_path(
                 args.custom_model_path
             )
+        multispecies_path = None
+        if args.multispecies_model_path is not None:
+            multispecies_path, _ = resolve_custom_model_path(
+                args.multispecies_model_path
+            )
+            args.multispecies_model_path = multispecies_path
         model_specs = [
             (display_name, inference_type, custom_path if display_name == "custom" else None)
             for display_name, inference_type, _ in parsed_models
@@ -884,11 +822,13 @@ def main() -> int:
         "orcahello": args.orcahello_model_path,
         "oldpodsai": args.podsai_model_path,
         "podsai": args.podsai_model_path,
+        "multispecies": args.multispecies_model_path,
     }
     model_revisions: dict[str, Optional[str]] = {
         "orcahello": args.orcahello_model_revision,
         "oldpodsai": PREVIOUS_PODSAI_MODEL_REVISION,
         "podsai": args.podsai_model_revision,
+        "multispecies": args.multispecies_model_revision,
     }
 
     # Validate max_samples if specified.
@@ -911,127 +851,81 @@ def main() -> int:
     if args.max_samples is not None:
         print(f"  (limited to first {args.max_samples} samples)")
     print(f"WAV directory: {wav_dir}")
-    repo_path = Path(__file__).resolve().parent.parent
-    default_wav_dir = (repo_path / "output" / "testing-wav").resolve()
-    uses_default_wav_dir = wav_dir.resolve() == default_wav_dir
-    metadata_path = (
-        Path(args.dataset_metadata)
-        if args.dataset_metadata
-        else repo_path / "output" / "csv" / "testing_60s_samples.metadata.json"
-        if uses_default_wav_dir
-        else wav_dir / DEFAULT_DATASET_METADATA_FILENAME
-    )
-    try:
-        dataset_metadata = load_testing_dataset_metadata(
-            metadata_path=metadata_path,
-            repo_path=repo_path,
-            allow_head_tag=uses_default_wav_dir,
-        )
-    except ValueError as exc:
-        print(f"Error: {exc}", file=sys.stderr)
-        return 1
-    for warning in dataset_metadata.warnings:
-        print(f"Warning: {warning}", file=sys.stderr)
-    print(f"dataset_version: {dataset_metadata.dataset_version}")
-    if dataset_metadata.git_tag:
-        print(f"dataset_git_tag: {dataset_metadata.git_tag}")
     print(f"Models to evaluate: {', '.join(models)}")
     print()
 
     results = []
     for model_type, inference_model_type, custom_path in model_specs:
-
-        # Expand OrcaHello into multiple configuration variants.
-        if model_type == "orcahello":
-            variants = orcahello_variants or [("default", None)]
-        else:
-            variants = [("default", None)]
-
-        for variant_name, variant_config in variants:
-            print(f"Evaluating model: {model_type}-{variant_name}")
-
-            effective_model_path = custom_path or model_paths.get(model_type)
-            is_custom_model = model_type == "custom"
-            is_onnx_format = (
-                isinstance(effective_model_path, str)
-                and effective_model_path.lower().endswith(".onnx")
+        print(f"Evaluating model: {model_type}")
+        effective_model_path = custom_path or model_paths.get(model_type)
+        is_custom_model = model_type == "custom"
+        is_onnx_format = (
+            isinstance(effective_model_path, str)
+            and effective_model_path.lower().endswith(".onnx")
+        )
+        if is_onnx_format and not Path(effective_model_path).is_file():
+            print(f"ONNX file not found: {effective_model_path}", file=sys.stderr)
+            return 1
+        if is_onnx_format and model_type == "multispecies":
+            print(
+                "ONNX is not yet supported for the multispecies backend; "
+                "use a local checkpoint directory or Hugging Face repository ID.",
+                file=sys.stderr,
             )
-            if is_onnx_format and not Path(effective_model_path).is_file():
-                print(f"ONNX file not found: {effective_model_path}", file=sys.stderr)
-                return 1
+            return 1
+        if is_onnx_format:
+            effective_revision = args.podsai_model_revision
+        elif is_custom_model:
+            effective_revision = (
+                None if custom_path_is_local else args.custom_model_revision
+            )
+        else:
+            effective_revision = model_revisions.get(model_type)
+        if is_onnx_format:
+            inference_model_type = "podsai"
+        try:
+            # ONNX inference uses the PODS-AI feature extractor/configuration.
+            kwargs = {}
+            kwargs["model_revision"] = effective_revision
             if is_onnx_format:
-                effective_revision = args.podsai_model_revision
-            elif is_custom_model:
-                effective_revision = (
-                    None if custom_path_is_local else args.custom_model_revision
-                )
-            else:
-                effective_revision = model_revisions.get(model_type)
-
-            if is_onnx_format:
-                inference_model_type = "podsai"
-
-            if is_onnx_format and variant_name != "default":
-                print(
-                    f"Error: --orcahello-variant {variant_name!r} cannot be applied to an "
-                    "ONNX model path; use a non-ONNX --orcahello-model-path or remove the variant.",
-                    file=sys.stderr,
-                )
-                return 1
-
-            try:
-                # ONNX inference uses the PODS-AI feature extractor/configuration.
-                kwargs = {}
-                kwargs["model_revision"] = effective_revision
-
-                if is_onnx_format:
-                    # Prefer an explicit extractor, then the configured PODS-AI model,
-                    # unless that path is itself an ONNX file.
-                    fe = args.feature_extractor or model_paths.get("podsai")
-                    if isinstance(fe, str) and fe.lower().endswith(".onnx"):
-                        fe = None
-                    fe = fe or PODSAI_MODEL_ID
-                    kwargs['feature_extractor'] = fe
-
-                if inference_model_type == "orcahello" and variant_config is not None:
-                    # These settings currently apply only to the orcahello model.
-                    kwargs["config"] = variant_config
-                    print(f"  Configuration: {variant_config}")
-
-                inference_model = get_model_inference(
-                    model_type=inference_model_type,
-                    model_path=effective_model_path,
-                    **kwargs,
-                )
-
-                if is_custom_model:
-                    validate_inference_model(inference_model, model_type)
-            except MODEL_LOAD_ERRORS as exc:
-                if is_custom_model:
-                    print(
-                        f"Error loading custom model {custom_path!r}: "
-                        "the model must be compatible with the PODS-AI inference "
-                        f"contract ({type(exc).__name__}: {exc})",
-                        file=sys.stderr,
-                    )
-                else:
-                    print(f"Error loading {model_type} model: {exc}", file=sys.stderr)
-                return 1
-            
-            model_result = evaluate_model(
+                # Prefer an explicit extractor, then the configured PODS-AI model,
+                # unless that path is itself an ONNX file.
+                fe = args.feature_extractor or model_paths.get("podsai")
+                if isinstance(fe, str) and fe.lower().endswith(".onnx"):
+                    fe = None
+                fe = fe or PODSAI_MODEL_ID
+                kwargs['feature_extractor'] = fe
+            inference_model = get_model_inference(
                 model_type=inference_model_type,
                 model_path=effective_model_path,
-                wav_paths=wav_paths,
-                wav_dir=wav_dir,
-                model_revision=effective_revision,
-                result_model_type=model_type,
-                inference_model=inference_model,
-                model_variant=variant_name,
+                **kwargs,
             )
-            results.append(model_result)
+            if is_custom_model:
+                validate_inference_model(inference_model, model_type)
+        except MODEL_LOAD_ERRORS as exc:
+            if is_custom_model:
+                print(
+                    f"Error loading custom model {custom_path!r}: "
+                    "the model must be compatible with the PODS-AI inference "
+                    f"contract ({type(exc).__name__}: {exc})",
+                    file=sys.stderr,
+                )
+            else:
+                print(f"Error loading {model_type} model: {exc}", file=sys.stderr)
+            return 1
+        model_result = evaluate_model(
+            model_type=inference_model_type,
+            model_path=effective_model_path,
+            wav_paths=wav_paths,
+            wav_dir=wav_dir,
+            model_revision=effective_revision,
+            result_model_type=model_type,
+            inference_model=inference_model,
+        )
+        results.append(model_result)
         print()
 
-    print_summary(results, dataset_metadata=dataset_metadata)
+    print_summary(results)
     return 0
 
 
