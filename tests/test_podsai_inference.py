@@ -1396,7 +1396,7 @@ class TestAggregationInference:
                 [2],
                 [0.5],
                 1,
-                0.3,
+                0.0,
             ),
 
             # Empty input.
