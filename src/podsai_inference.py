@@ -287,17 +287,21 @@ def aggregate_probability_predictions(
     # --------------------------------------------------------
 
     if global_prediction_id in negative_ids:
-        # Preserve existing negative global confidence:
-        # mean raw class probability across all segments.
+        has_negative_support = (
+            global_prediction_id in qualifying_ids
+            or global_prediction_id in local_predictions
+        )
+
+        # Preserve zero confidence for unsupported negative
+        # fallback predictions.
         global_confidence = (
             float(np.mean([
                 probs[global_prediction_id]
                 for probs in segment_probs
             ]))
-            if len(segment_probs) > 0
+            if len(segment_probs) > 0 and has_negative_support
             else 0.0
         )
-
     else:
         # Positive global confidence represents aggregated
         # whale-call likelihood, not species probability.
