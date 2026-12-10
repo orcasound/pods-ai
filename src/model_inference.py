@@ -676,6 +676,19 @@ def get_model_inference(model_path: Optional[str] = None, model_type: str = "fas
             raise ValueError(
                 "ONNX inference is not yet supported for multispecies_cetacean models"
             )
+        inference_path = kwargs.pop("inference_path", "reference")
+        if inference_path == "compact-crop":
+            from multispecies_cetacean_inference_full_spectrogram import (
+                get_full_spectrogram_multispecies_cetacean_inference,
+            )
+
+            return get_full_spectrogram_multispecies_cetacean_inference(
+                model_path, **kwargs
+            )
+        if inference_path != "reference":
+            raise ValueError(
+                "multispecies inference_path must be 'compact-crop' or 'reference'"
+            )
         from multispecies_cetacean_inference import (
             get_multispecies_cetacean_inference,
         )

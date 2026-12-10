@@ -690,6 +690,16 @@ def main() -> int:
         ),
     )
     parser.add_argument(
+        "--multispecies-inference-path",
+        choices=("compact-crop", "reference"),
+        default="compact-crop",
+        help=(
+            "Multispecies feature-extraction path. compact-crop computes one "
+            "spectrogram per recording and is the deployment-oriented default; "
+            "reference computes every 3-second window independently."
+        ),
+    )
+    parser.add_argument(
         "--orcahello-model-path",
         default="orcasound/orcahello-srkw-detector-v1",
         help=(
@@ -852,6 +862,11 @@ def main() -> int:
         print(f"  (limited to first {args.max_samples} samples)")
     print(f"WAV directory: {wav_dir}")
     print(f"Models to evaluate: {', '.join(models)}")
+    if "multispecies" in seen_models:
+        print(
+            "Multispecies inference path: "
+            f"{args.multispecies_inference_path}"
+        )
     print()
 
     results = []
@@ -887,6 +902,8 @@ def main() -> int:
             # ONNX inference uses the PODS-AI feature extractor/configuration.
             kwargs = {}
             kwargs["model_revision"] = effective_revision
+            if model_type == "multispecies":
+                kwargs["inference_path"] = args.multispecies_inference_path
             if is_onnx_format:
                 # Prefer an explicit extractor, then the configured PODS-AI model,
                 # unless that path is itself an ONNX file.
