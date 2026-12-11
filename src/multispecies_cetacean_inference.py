@@ -78,22 +78,26 @@ def _active_rms_normalize(
 
 @dataclass(frozen=True)
 class AggregationConfig:
-    """Default 60-second operating point, overridable by checkpoint metadata."""
+    """DCLDE-validation-tuned 60-second operating point.
 
-    trigger_threshold: float = 0.90
-    trigger_combination: str = "product"
+    Checkpoint metadata or an explicit ``aggregation_config`` can override these
+    defaults when a different deployment-specific operating point is required.
+    """
+
+    trigger_threshold: float = 0.25
+    trigger_combination: str = "gate"
     ecotype_mode: str = "srkw_tkw_conditional"
     kw_source_threshold: float = 0.50
-    hw_source_threshold: float = 0.25
-    resident_ecotype_threshold: float = 0.70
-    transient_ecotype_threshold: float = 0.50
-    humpback_threshold: float = 0.50
-    resident_threshold: float = 0.05
-    transient_threshold: float = 0.50
+    hw_source_threshold: float = 0.75
+    resident_ecotype_threshold: float = 0.00
+    transient_ecotype_threshold: float = 0.40
+    humpback_threshold: float = 0.40
+    resident_threshold: float = 0.02
+    transient_threshold: float = 0.10
     top_k: int = 3
     humpback_min_windows: int = 1
     resident_min_windows: int = 2
-    transient_min_windows: int = 2
+    transient_min_windows: int = 1
     smoothing: bool = False
 
     @classmethod
