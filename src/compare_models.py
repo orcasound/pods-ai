@@ -25,6 +25,7 @@ For each whale class X (resident, transient, humpback):
 """
 
 import argparse
+import json
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -63,6 +64,7 @@ MODEL_TYPE_TO_INFERENCE_TYPE = {
     "orcahello": "orcahello",
     "oldpodsai": "podsai",
     "podsai": "podsai",
+    "multispecies": "multispecies_cetacean",
 }
 CUSTOM_MODEL_TYPE = "podsai"
 DEFAULT_MODELS = "orcahello,oldpodsai,podsai"
@@ -269,7 +271,13 @@ def load_test_samples(wav_dir: Path, max_samples: Optional[int] = None,
 
 def is_exact_match_model(model_type: str) -> bool:
     """Return whether a model uses exact category membership for correctness."""
-    return model_type in {"custom", "podsai", "oldpodsai"}
+    return model_type in {
+        "custom",
+        "podsai",
+        "oldpodsai",
+        "multispecies",
+        "multispecies_cetacean",
+    }
 
 
 def parse_model_spec(spec: str) -> tuple[str, str, Optional[str]]:
@@ -467,6 +475,10 @@ def is_correct_prediction(
         True when the prediction is correct under the model-specific summary rules.
     """
     labels = predicted_labels or [predicted_label]
+    if model_type in {"multispecies", "multispecies_cetacean"}:
+        if actual_label in BACKGROUND_LABELS:
+            return not WHALE_CLASS_NAMES.intersection(labels)
+        return actual_label in labels
     if is_exact_match_model(model_type):
         if actual_label == "abiotic":
             return bool(ABIOTIC_LABELS.intersection(labels))
@@ -694,6 +706,7 @@ def print_summary(
     print("  Accuracy     = Correct / Evaluated")
     print("  Correct      = orcahello: resident vs other; oldpodsai/podsai/custom: category in prediction set")
     print("                 abiotic also accepts water, vessel, or jingle")
+    print("                 multispecies: exact whale class or collapsed non-whale 'other'")
     print("  F1           = macro F1 over humpback, resident, and transient classes that are present")
     print("  [R|T|H]FP%   = among non-[R|T|H] samples, fraction predicted as that class")
     print("  [R|T|H]FN%   = among actual samples of that class, fraction predicted as another class")
@@ -757,6 +770,43 @@ def main() -> int:
         help=(
             "Optional revision to use when loading a custom Hugging Face model. "
             "Ignored for local paths."
+        ),
+    )
+    parser.add_argument(
+        "--multispecies-model-path",
+        default=None,
+        metavar="PATH_OR_HF_ID",
+        help=(
+            "Standalone multispecies-cetacean checkpoint directory or "
+            "Hugging Face repository ID. Required when multispecies is in --models."
+        ),
+    )
+    parser.add_argument(
+        "--multispecies-model-revision",
+        default=None,
+        metavar="REVISION",
+        help=(
+            "Optional revision for a multispecies Hugging Face checkpoint. "
+            "Ignored for local directories."
+        ),
+    )
+    parser.add_argument(
+        "--multispecies-inference-path",
+        choices=("compact-crop", "reference"),
+        default="compact-crop",
+        help=(
+            "Multispecies feature-extraction path. compact-crop computes one "
+            "spectrogram per recording and is the deployment-oriented default; "
+            "reference computes every 3-second window independently."
+        ),
+    )
+    parser.add_argument(
+        "--multispecies-aggregation-config",
+        default=None,
+        metavar="JSON_PATH",
+        help=(
+            "Optional JSON file containing multispecies trigger/source/ecotype "
+            "thresholds and temporal aggregation settings."
         ),
     )
     parser.add_argument(
@@ -867,6 +917,16 @@ def main() -> int:
                 "--custom-model-revision requires custom in --models or "
                 "--custom-model-path"
             )
+        if args.multispecies_model_path is not None and "multispecies" not in models:
+            models.append("multispecies")
+        if (
+            args.multispecies_model_revision is not None
+            and "multispecies" not in models
+        ):
+            raise ValueError(
+                "--multispecies-model-revision requires multispecies in --models "
+                "or --multispecies-model-path"
+            )
         parsed_models = [parse_model_spec(model) for model in models]
 
         # Handle variants of orcahello given different aggregation strategies.
@@ -922,12 +982,22 @@ def main() -> int:
             raise ValueError(
                 "custom is listed in --models but --custom-model-path was not provided"
             )
+        if "multispecies" in seen_models and args.multispecies_model_path is None:
+            raise ValueError(
+                "multispecies is listed in --models but "
+                "--multispecies-model-path was not provided"
+            )
         custom_path = None
         custom_path_is_local = False
         if args.custom_model_path is not None:
             custom_path, custom_path_is_local = resolve_custom_model_path(
                 args.custom_model_path
             )
+        if args.multispecies_model_path is not None:
+            multispecies_path, _ = resolve_custom_model_path(
+                args.multispecies_model_path
+            )
+            args.multispecies_model_path = multispecies_path
         model_specs = [
             (display_name, inference_type, custom_path if display_name == "custom" else None)
             for display_name, inference_type, _ in parsed_models
@@ -940,11 +1010,13 @@ def main() -> int:
         "orcahello": args.orcahello_model_path,
         "oldpodsai": args.podsai_model_path,
         "podsai": args.podsai_model_path,
+        "multispecies": args.multispecies_model_path,
     }
     model_revisions: dict[str, Optional[str]] = {
         "orcahello": args.orcahello_model_revision,
         "oldpodsai": PREVIOUS_PODSAI_MODEL_REVISION,
         "podsai": args.podsai_model_revision,
+        "multispecies": args.multispecies_model_revision,
     }
 
     # Validate max_samples if specified.
@@ -992,6 +1064,16 @@ def main() -> int:
     if dataset_metadata.git_tag:
         print(f"dataset_git_tag: {dataset_metadata.git_tag}")
     print(f"Models to evaluate: {', '.join(models)}")
+    if "multispecies" in seen_models:
+        print(
+            "Multispecies inference path: "
+            f"{args.multispecies_inference_path}"
+        )
+        if args.multispecies_aggregation_config:
+            print(
+                "Multispecies aggregation config: "
+                f"{args.multispecies_aggregation_config}"
+            )
     print()
 
     results = []
@@ -1022,6 +1104,13 @@ def main() -> int:
             if is_onnx_format and not Path(effective_model_path).is_file():
                 print(f"ONNX file not found: {effective_model_path}", file=sys.stderr)
                 return 1
+            if is_onnx_format and model_type == "multispecies":
+                print(
+                    "ONNX is not yet supported for the multispecies backend; "
+                    "use a local checkpoint directory or Hugging Face repository ID.",
+                    file=sys.stderr,
+                )
+                return 1
             if is_onnx_format:
                 effective_revision = args.podsai_model_revision
             elif is_custom_model:
@@ -1049,6 +1138,23 @@ def main() -> int:
                 # ONNX inference uses the PODS-AI feature extractor/configuration.
                 kwargs = {}
                 kwargs["model_revision"] = effective_revision
+
+                if model_type == "multispecies":
+                    kwargs["inference_path"] = args.multispecies_inference_path
+                    if args.multispecies_aggregation_config:
+                        config_path = Path(args.multispecies_aggregation_config)
+                        if not config_path.is_file():
+                            raise FileNotFoundError(
+                                "Multispecies aggregation config not found: "
+                                f"{config_path}"
+                            )
+                        with config_path.open("r", encoding="utf-8") as handle:
+                            aggregation_config = json.load(handle)
+                        if not isinstance(aggregation_config, dict):
+                            raise ValueError(
+                                "Multispecies aggregation config must contain a JSON object"
+                            )
+                        kwargs["aggregation_config"] = aggregation_config
 
                 if is_onnx_format:
                     # Prefer an explicit extractor, then the configured PODS-AI model,

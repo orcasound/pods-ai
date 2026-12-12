@@ -191,7 +191,8 @@ def run_inference(wav_path: str, model_type: str = "podsai",
 
     Args:
         wav_path: Path to the wav file.
-        model_type: Type of model to use ('podsai' or 'orcahello').
+        model_type: Type of model to use ('podsai', 'multispecies_cetacean',
+                    or 'orcahello').
         model_path: Path to the model directory or HuggingFace Hub model ID.
                     Defaults to 'orcasound/orcahello-srkw-detector-v1' for orcahello
                     and PODSAI_MODEL_ID for podsai.
@@ -271,12 +272,12 @@ def run_inference(wav_path: str, model_type: str = "podsai",
         global_prediction_labels = [global_prediction_label] if global_prediction_label == "resident" else []
         global_confidence = resident_prob
 
-    elif model_type == "podsai":
-        if model_variant not in {"ast", "wav2vec2"}:
+    elif model_type in {"podsai", "multispecies_cetacean"}:
+        if model_type == "podsai" and model_variant not in {"ast", "wav2vec2"}:
             raise ValueError(
                 f"Unknown PODS-AI model variant: {model_variant!r}. Use 'ast' or 'wav2vec2'."
             )
-        if model_path is None:
+        if model_type == "podsai" and model_path is None:
             model_path = PODSAI_MODEL_ID
             if model_revision is None:
                 if model_variant == "wav2vec2":
@@ -284,9 +285,18 @@ def run_inference(wav_path: str, model_type: str = "podsai",
                 else:
                     model_revision = LATEST_PODSAI_MODEL_REVISION
 
+        if model_type == "multispecies_cetacean" and model_path is None:
+            raise ValueError(
+                "model_path is required for multispecies_cetacean inference"
+            )
+
         if inference_model is not None:
             model = inference_model
-        elif isinstance(model_path, str) and model_path.lower().endswith(".onnx"):
+        elif (
+            model_type == "podsai"
+            and isinstance(model_path, str)
+            and model_path.lower().endswith(".onnx")
+        ):
             effective_feature_extractor = feature_extractor or PODSAI_MODEL_ID
             effective_revision = model_revision
             if feature_extractor is None and effective_revision is None:
@@ -299,7 +309,7 @@ def run_inference(wav_path: str, model_type: str = "podsai",
             )
         else:
             model = get_model_inference(
-                model_type="podsai",
+                model_type=model_type,
                 model_path=model_path,
                 model_revision=model_revision,
             )
@@ -345,7 +355,8 @@ def run_inference(wav_path: str, model_type: str = "podsai",
 
     else:
         raise ValueError(
-            f"Unknown model type: {model_type!r}. Use 'podsai' or 'orcahello'."
+            f"Unknown model type: {model_type!r}. Use 'podsai', "
+            "'multispecies_cetacean', or 'orcahello'."
         )
 
     return {
@@ -468,10 +479,11 @@ def main() -> int:
     parser.add_argument(
         "--model",
         default="podsai",
-        choices=("podsai", "orcahello"),
+        choices=("podsai", "multispecies_cetacean", "orcahello"),
         help=(
             "Model type to use (default: podsai). "
             "podsai: 8-class model (water, resident, transient, humpback, vessel, jingle, human, bird). "
+            "multispecies_cetacean: V2 trigger/source/ecotype AST model. "
             "orcahello: 2-class SRKW detector (other, resident) using the OrcaHello ResNet50 model."
         ),
     )
