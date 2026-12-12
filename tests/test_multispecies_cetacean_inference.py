@@ -50,6 +50,34 @@ def test_aggregation_config_rejects_invalid_threshold():
         AggregationConfig.from_mapping({"trigger_threshold": 1.5})
 
 
+def test_aggregation_config_rejects_unknown_keys():
+    with pytest.raises(
+        ValueError,
+        match=r"unknown aggregation configuration key\(s\): 'trigger_threshhold'",
+    ):
+        AggregationConfig.from_mapping({"trigger_threshhold": 0.9})
+
+
+@pytest.mark.parametrize(
+    "field_name",
+    [
+        "top_k",
+        "humpback_min_windows",
+        "resident_min_windows",
+        "transient_min_windows",
+    ],
+)
+@pytest.mark.parametrize("invalid_value", [2.5, "2", True, 0, -1])
+def test_aggregation_config_requires_positive_integer_window_counts(
+    field_name, invalid_value
+):
+    with pytest.raises(
+        ValueError,
+        match=rf"{field_name} must be a positive integer",
+    ):
+        AggregationConfig.from_mapping({field_name: invalid_value})
+
+
 def test_default_aggregation_uses_dclde_validation_operating_point():
     config = AggregationConfig()
 
