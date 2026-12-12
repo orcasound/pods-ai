@@ -18,6 +18,7 @@ from multispecies_cetacean_inference_full_spectrogram import (
 
 
 def _probabilities() -> dict[str, np.ndarray]:
+    """Return deterministic probabilities for aggregation tests."""
     return {
         "trigger": np.asarray([[0.01, 0.99], [0.02, 0.98], [0.99, 0.01]]),
         "source": np.asarray(
@@ -38,6 +39,7 @@ def _probabilities() -> dict[str, np.ndarray]:
 
 
 def test_aggregate_probabilities_emits_contract_labels():
+    """Emit the prediction labels and class scores required by the contract."""
     result = aggregate_probabilities(_probabilities(), AggregationConfig())
 
     assert result["global_label"] == "resident"
@@ -50,11 +52,13 @@ def test_aggregate_probabilities_emits_contract_labels():
 
 
 def test_aggregation_config_rejects_invalid_threshold():
+    """Reject aggregation thresholds outside the probability range."""
     with pytest.raises(ValueError, match="between zero and one"):
         AggregationConfig.from_mapping({"trigger_threshold": 1.5})
 
 
 def test_aggregation_config_rejects_unknown_keys():
+    """Reject misspelled or otherwise unknown aggregation settings."""
     with pytest.raises(
         ValueError,
         match=r"unknown aggregation configuration key\(s\): 'trigger_threshhold'",
@@ -75,6 +79,7 @@ def test_aggregation_config_rejects_unknown_keys():
 def test_aggregation_config_requires_positive_integer_window_counts(
     field_name, invalid_value
 ):
+    """Require positive integers for window-count aggregation settings."""
     with pytest.raises(
         ValueError,
         match=rf"{field_name} must be a positive integer",
@@ -83,6 +88,7 @@ def test_aggregation_config_requires_positive_integer_window_counts(
 
 
 def test_default_aggregation_uses_dclde_validation_operating_point():
+    """Use the tuned DCLDE validation operating point by default."""
     config = AggregationConfig()
 
     assert config.trigger_threshold == 0.25
@@ -102,6 +108,7 @@ def test_default_aggregation_uses_dclde_validation_operating_point():
 
 
 def test_aggregation_returns_all_qualifying_classes_in_score_order():
+    """Return every qualifying class ordered by its aggregate score."""
     probabilities = {
         "trigger": np.asarray([[0.1, 0.9], [0.1, 0.9]]),
         "source": np.asarray(
@@ -127,6 +134,7 @@ def test_aggregation_returns_all_qualifying_classes_in_score_order():
 
 
 def test_aggregation_breaks_score_ties_by_qualifying_window_count():
+    """Break equal aggregate scores using the qualifying-window count."""
     probabilities = {
         "trigger": np.asarray(
             [[0.1, 0.9], [0.1, 0.9], [0.1, 0.9]]
@@ -157,6 +165,7 @@ def test_aggregation_breaks_score_ties_by_qualifying_window_count():
 
 
 def test_full_spectrogram_pads_short_audio_to_one_segment_before_fbank():
+    """Pad short audio to a complete segment before fbank extraction."""
     audio = np.ones(160, dtype=np.float32)
 
     padded = _pad_audio_to_segment(audio, 3 * 16_000)
@@ -167,6 +176,7 @@ def test_full_spectrogram_pads_short_audio_to_one_segment_before_fbank():
 
 
 def test_full_spectrogram_offsets_use_absolute_waveform_positions():
+    """Derive feature offsets from absolute waveform positions."""
     sample_hop = 333
     frame_shift_samples = 160
 
@@ -182,11 +192,13 @@ def test_full_spectrogram_offsets_use_absolute_waveform_positions():
 def test_full_spectrogram_matches_ast_fbank_settings_and_window_centering(
     monkeypatch,
 ):
+    """Match AST fbank settings and center each extracted feature window."""
     import torchaudio
 
     fbank_calls = []
 
     def fake_fbank(waveform, **kwargs):
+        """Return deterministic features while recording fbank arguments."""
         fbank_calls.append(kwargs)
         frame_count = waveform.shape[-1] // 160
         values = torch.arange(
