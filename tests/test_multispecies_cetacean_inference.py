@@ -1,0 +1,147 @@
+"""Unit tests for multispecies-cetacean score aggregation."""
+
+import numpy as np
+import pytest
+
+from multispecies_cetacean_inference import (
+    AggregationConfig,
+    aggregate_probabilities,
+)
+from multispecies_cetacean_inference_full_spectrogram import (
+    _frame_index_for_sample,
+    _pad_audio_to_segment,
+)
+
+
+def _probabilities() -> dict[str, np.ndarray]:
+    return {
+        "trigger": np.asarray([[0.01, 0.99], [0.02, 0.98], [0.99, 0.01]]),
+        "source": np.asarray(
+            [
+                [0.01, 0.95, 0.03, 0.01],
+                [0.01, 0.94, 0.04, 0.01],
+                [0.90, 0.03, 0.03, 0.04],
+            ]
+        ),
+        "ecotype": np.asarray(
+            [
+                [0.01, 0.90, 0.02, 0.02, 0.05],
+                [0.01, 0.88, 0.02, 0.02, 0.07],
+                [0.80, 0.05, 0.05, 0.05, 0.05],
+            ]
+        ),
+    }
+
+
+def test_aggregate_probabilities_emits_contract_labels():
+    result = aggregate_probabilities(_probabilities(), AggregationConfig())
+
+    assert result["global_label"] == "resident"
+    assert result["global_labels"] == ["resident"]
+    assert result["local_labels"] == ["resident", "resident", "other"]
+    assert set(result["class_aggregates"]) == {
+        "other", "humpback", "resident", "transient"
+    }
+    assert all(0 <= value <= 1 for value in result["class_aggregates"].values())
+
+
+def test_aggregation_config_rejects_invalid_threshold():
+    with pytest.raises(ValueError, match="between zero and one"):
+        AggregationConfig.from_mapping({"trigger_threshold": 1.5})
+
+
+def test_default_aggregation_uses_dclde_validation_operating_point():
+    config = AggregationConfig()
+
+    assert config.trigger_threshold == 0.25
+    assert config.trigger_combination == "gate"
+    assert config.kw_source_threshold == 0.50
+    assert config.hw_source_threshold == 0.75
+    assert config.resident_ecotype_threshold == 0.00
+    assert config.transient_ecotype_threshold == 0.40
+    assert config.humpback_threshold == 0.40
+    assert config.resident_threshold == 0.02
+    assert config.transient_threshold == 0.10
+    assert config.top_k == 3
+    assert config.humpback_min_windows == 1
+    assert config.resident_min_windows == 2
+    assert config.transient_min_windows == 1
+    assert config.smoothing is False
+
+
+def test_aggregation_returns_all_qualifying_classes_in_score_order():
+    probabilities = {
+        "trigger": np.asarray([[0.1, 0.9], [0.1, 0.9]]),
+        "source": np.asarray(
+            [
+                [0.1, 0.8, 0.05, 0.05],
+                [0.1, 0.8, 0.05, 0.05],
+            ]
+        ),
+        "ecotype": np.asarray(
+            [
+                [0.0, 0.55, 0.0, 0.0, 0.45],
+                [0.0, 0.55, 0.0, 0.0, 0.45],
+            ]
+        ),
+    }
+
+    result = aggregate_probabilities(probabilities, AggregationConfig())
+
+    assert result["global_label"] == "resident"
+    assert result["global_labels"] == ["resident", "transient"]
+    assert result["class_aggregates"]["resident"] == pytest.approx(0.44)
+    assert result["class_aggregates"]["transient"] == pytest.approx(0.36)
+
+
+def test_aggregation_breaks_score_ties_by_qualifying_window_count():
+    probabilities = {
+        "trigger": np.asarray(
+            [[0.1, 0.9], [0.1, 0.9], [0.1, 0.9]]
+        ),
+        "source": np.asarray(
+            [
+                [0.0, 1.0, 0.0, 0.0],
+                [0.0, 1.0, 0.0, 0.0],
+                [0.0, 0.625, 0.375, 0.0],
+            ]
+        ),
+        "ecotype": np.asarray(
+            [
+                [0.0, 0.5, 0.0, 0.0, 0.5],
+                [0.0, 0.5, 0.0, 0.0, 0.5],
+                [0.0, 0.2, 0.0, 0.0, 0.8],
+            ]
+        ),
+    }
+    config = AggregationConfig(resident_ecotype_threshold=0.3)
+
+    result = aggregate_probabilities(probabilities, config)
+
+    assert result["class_aggregates"]["resident"] == pytest.approx(0.5)
+    assert result["class_aggregates"]["transient"] == pytest.approx(0.5)
+    assert result["global_label"] == "transient"
+    assert result["global_labels"] == ["transient", "resident"]
+
+
+def test_full_spectrogram_pads_short_audio_to_one_segment_before_fbank():
+    audio = np.ones(160, dtype=np.float32)
+
+    padded = _pad_audio_to_segment(audio, 3 * 16_000)
+
+    assert padded.shape == (3 * 16_000,)
+    np.testing.assert_array_equal(padded[:160], audio)
+    assert np.count_nonzero(padded[160:]) == 0
+
+
+def test_full_spectrogram_offsets_use_absolute_waveform_positions():
+    sample_hop = 333
+    frame_shift_samples = 160
+
+    starts = [
+        _frame_index_for_sample(index * sample_hop, frame_shift_samples)
+        for index in range(8)
+    ]
+
+    assert starts == [0, 2, 4, 6, 8, 10, 12, 15]
+    assert starts[-1] != 7 * round(sample_hop / frame_shift_samples)
