@@ -270,13 +270,12 @@ def load_test_samples(wav_dir: Path, max_samples: Optional[int] = None,
 
 
 def is_exact_match_model(model_type: str) -> bool:
-    """Return whether a model uses exact category membership for correctness."""
+    """Return whether a comparison model uses exact category membership."""
     return model_type in {
         "custom",
         "podsai",
         "oldpodsai",
         "multispecies",
-        "multispecies_cetacean",
     }
 
 
@@ -475,7 +474,7 @@ def is_correct_prediction(
         True when the prediction is correct under the model-specific summary rules.
     """
     labels = predicted_labels or [predicted_label]
-    if model_type in {"multispecies", "multispecies_cetacean"}:
+    if model_type == "multispecies":
         if actual_label in BACKGROUND_LABELS:
             return not WHALE_CLASS_NAMES.intersection(labels)
         return actual_label in labels
@@ -517,15 +516,16 @@ def evaluate_model(
     Run a model against all test samples and accumulate results.
 
     Args:
-        model_type: One of 'orcahello', 'oldpodsai', 'podsai', or 'custom'. 
-                    'oldpodsai' and 'custom' are mapped to 'podsai' inference internally.
+        model_type: Internal inference backend identifier passed to
+                    ``run_inference`` (for example, ``multispecies_cetacean``).
         model_path: Path to the model (or HuggingFace Hub model ID).
         wav_paths: List of WAV file paths.
         wav_dir: Root directory containing testing WAV files.
         model_revision: Git commit hash to pin the HuggingFace Hub model revision.
                         Only used when model_path is a Hub model ID (not a local path).
-        result_model_type: Optional display name to store in ModelResult.model_type.
-                           If omitted, model_type is used.
+        result_model_type: Optional public comparison-model name used for
+                           scoring and stored in ``ModelResult.model_type``.
+                           If omitted, ``model_type`` is used.
         inference_model: Optional preloaded model inference instance to reuse.
         model_variant: Optional model configuration to overwrite the default.
 
@@ -533,8 +533,12 @@ def evaluate_model(
         ModelResult with counts of correct, false positive, and false negative predictions,
         plus timing information for predict() calls.
     """
-    result = ModelResult(model_type=result_model_type or model_type, variant = model_variant, total=len(wav_paths))
-    display_model_type = result.model_type
+    comparison_model_type = result_model_type or model_type
+    result = ModelResult(
+        model_type=comparison_model_type,
+        variant=model_variant,
+        total=len(wav_paths),
+    )
 
     for wav_path in wav_paths:
         category = get_category_from_path(wav_path, wav_dir)
@@ -551,7 +555,7 @@ def evaluate_model(
             predict_time = inference_result.get("predict_time", 0.0)
             result.predict_times.append(predict_time)
         except Exception as e:
-            print(f"  [{display_model_type}] Error on {wav_path.name}: {e}")
+            print(f"  [{comparison_model_type}] Error on {wav_path.name}: {e}")
             result.skipped += 1
             continue
 
@@ -562,7 +566,10 @@ def evaluate_model(
         predicted_resident = RESIDENT_LABEL in predicted_labels
 
         if is_correct_prediction(
-            category, predicted_label, model_type, predicted_labels
+            category,
+            predicted_label,
+            comparison_model_type,
+            predicted_labels,
         ):
             result.correct += 1
             status = "correct"
@@ -584,7 +591,7 @@ def evaluate_model(
         preds[predicted_label] = preds.get(predicted_label, 0) + 1
 
         print(
-            f"  [{display_model_type}] {relative_path}: "
+            f"  [{comparison_model_type}] {relative_path}: "
             f"predicted={predicted_label!r} -> {status} ({predict_time:.2f}s)"
         )
 
@@ -777,7 +784,7 @@ def main() -> int:
         default=None,
         metavar="PATH_OR_HF_ID",
         help=(
-            "Standalone multispecies-cetacean checkpoint directory or "
+            "Standalone multispecies-cetacean V2 checkpoint directory or "
             "Hugging Face repository ID. Required when multispecies is in --models."
         ),
     )
