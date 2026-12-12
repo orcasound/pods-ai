@@ -372,9 +372,15 @@ def aggregate_probabilities(
         class_aggregates[label] = aggregate
         candidates[label] = (aggregate, len(indices))
     if candidates:
-        global_label = max(candidates, key=lambda label: candidates[label])
+        global_labels = sorted(
+            candidates,
+            key=lambda label: candidates[label][0],
+            reverse=True,
+        )
+        global_label = global_labels[0]
         global_confidence = candidates[global_label][0]
     else:
+        global_labels = []
         global_label, global_confidence = "other", 0.0
     maximum_whale_score = max(class_aggregates.values(), default=0.0)
     class_aggregates["other"] = float(np.clip(1.0 - maximum_whale_score, 0, 1))
@@ -382,6 +388,7 @@ def aggregate_probabilities(
         "local_labels": local_labels,
         "local_confidences": local_confidences,
         "global_label": global_label,
+        "global_labels": global_labels,
         "global_confidence": global_confidence,
         "class_aggregates": class_aggregates,
     }
@@ -536,13 +543,12 @@ class MultispeciesCetaceanInference(ModelInference):
         }
         aggregated = aggregate_probabilities(probabilities, self.aggregation)
         global_label = aggregated["global_label"]
-        global_labels = [] if global_label == "other" else [global_label]
         return {
             "local_predictions": aggregated["local_labels"],
             "local_confidences": aggregated["local_confidences"],
             "global_prediction": self.label2id[global_label],
             "global_prediction_label": global_label,
-            "global_prediction_labels": global_labels,
+            "global_prediction_labels": aggregated["global_labels"],
             "global_confidence": aggregated["global_confidence"],
             "per_class_probabilities": aggregated["class_aggregates"],
             "hop_duration": float(hop_duration),

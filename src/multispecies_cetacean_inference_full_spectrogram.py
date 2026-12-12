@@ -342,13 +342,12 @@ class FullSpectrogramMultispeciesCetaceanInference(
         )
         aggregated = aggregate_probabilities(probabilities, self.aggregation)
         global_label = aggregated["global_label"]
-        global_labels = [] if global_label == "other" else [global_label]
         return {
             "local_predictions": aggregated["local_labels"],
             "local_confidences": aggregated["local_confidences"],
             "global_prediction": self.label2id[global_label],
             "global_prediction_label": global_label,
-            "global_prediction_labels": global_labels,
+            "global_prediction_labels": aggregated["global_labels"],
             "global_confidence": aggregated["global_confidence"],
             "per_class_probabilities": aggregated["class_aggregates"],
             "hop_duration": float(hop_duration),
