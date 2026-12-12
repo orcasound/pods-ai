@@ -20,6 +20,7 @@ python src/compare_models.py [options]
 | Option | Description |
 | --- | --- |
 | `--wav-dir PATH` | Root directory of category subdirectories. Default: `output/testing-wav`. |
+| `--dataset-metadata JSON_PATH` | Optional JSON sidecar containing `git_tag`. The default test set looks for `output/csv/testing_60s_samples.metadata.json` under the source repository; custom WAV directories look for `dataset.metadata.json` inside the WAV directory. Relative explicit paths are resolved from the current working directory. |
 | `--models MODEL_LIST` | Comma-separated built-in names. Include `custom` to evaluate the custom PODS-AI model. Default: `orcahello,oldpodsai,podsai`. |
 | `--custom-model-path PATH_OR_HF_ID` | Local custom model file/directory, PODS-AI-compatible ONNX file, or Hugging Face repository ID. Required when `custom` is in `--models`; supplying it without `custom` adds `custom` automatically. |
 | `--custom-model-revision REVISION` | Optional revision for a custom Hugging Face model. Ignored for local paths. |
@@ -33,6 +34,8 @@ python src/compare_models.py [options]
 | `--podsai-model-revision REVISION` | Revision for the built-in `podsai` model. |
 | `--max-samples N` | Evaluate at most `N` WAV files. `N` must be positive. |
 | `--category NAME` | Evaluate only the named category. |
+| `--orcahello-variant` | Optional configuration to compare orcahello model with different aggregation strategies. |
+| `--podsai-variant` | Optional configuration to compare podsai model with different aggregation strategies. |
 
 Built-in model names map to these inference backends:
 
@@ -47,6 +50,25 @@ Unknown names cause an error before model loading. The WAV directory must
 exist and contain at least one category WAV file. Supported background
 categories include `other`, `abiotic`, `water`, `vessel`, `jingle`, `human`,
 and `bird`.
+
+Each run prints `dataset_version` in its log and comparison summary. The
+version source is unambiguous: a present JSON sidecar must contain a valid
+`git_tag`, otherwise an exact `TestingDataset.vMAJOR.MINOR.PATCH` tag on the
+checked-out repository `HEAD` is used when the WAV directory is the repository
+test set. If neither source exists, the result is `unversioned` with no tag.
+CSV manifests are sample lists only and never declare dataset versions.
+
+Use the exact `TestingDataset.vMAJOR.MINOR.PATCH` tag form. The sidecar tag
+automatically exposes the corresponding `vMAJOR.MINOR.PATCH` value as
+`dataset_version`. The sidecar contains only the `git_tag` field.
+
+Example sidecar:
+
+```json
+{
+  "git_tag": "TestingDataset.v1.0.0"
+}
+```
 
 ## Custom model specification
 
@@ -68,6 +90,52 @@ python src/compare_models.py --models podsai,custom --custom-model-path podsai.o
 Custom models are PODS-AI-compatible multi-class models. They use the same
 category-membership evaluation as `oldpodsai` and `podsai`,
 including the confusion matrix, F1, and FP/FN calculations.
+
+### PODS-AI inference contract
+
+The model artifact must be loadable by:
+
+```python
+get_model_inference(model_type="podsai", model_path=VALUE)
+```
+
+The loaded PODS-AI backend must expose a callable `predict()` method. Its
+input and result contract is:
+
+- Input audio is decoded as mono at 16 kHz.
+- Analysis uses 3-second windows with a 2-second hop.
+- Inference uses a confidence threshold of `0.5` by default. The default
+  positive-event threshold is 2, scaled down for shorter clips.
+- The Hugging Face audio-classification configuration provides `id2label` and
+  `label2id` and includes at least one supported background label: `other`,
+  `abiotic`, `water`, `vessel`, `jingle`, `human`, or `bird`.
+- The prediction mapping contains `global_prediction_label`,
+  `global_confidence`, `local_predictions`, `local_confidences`, and
+  `per_class_probabilities`. `global_prediction_labels` may also be present.
+- Confidence values are numeric values in the inclusive range `[0, 1]`.
+- For PODS-AI's `mean_thresholded` and `mean_top_k`
+  aggregation strategies, if no class qualifies, inference
+  falls back to a negative class. The `global_confidence`
+  is the mean raw probability of the fallback class across
+  all segments, or `0.0` if no segments are available.
+
+An artifact that cannot be loaded by this backend or a factory result without
+`predict()` is rejected before any test sample is evaluated.
+
+### Custom model value resolution
+
+1. If `VALUE` resolves to an existing file or directory, it is passed to the
+   loader as a local model path. The command expands `~` before loading.
+2. A missing value beginning with `./`, `../`, `~`, `/`, `\`, or a Windows
+   drive letter is treated as a missing local path and rejected before loading.
+3. Other missing values are passed to the Hugging Face loader as repository
+   IDs. `--custom-model-revision` is forwarded for these values; it is ignored
+   for local paths.
+
+Invalid repository IDs, unavailable repositories, permission failures, and
+incompatible artifacts are reported as a single custom-model loading error
+that includes the loader exception type and message. A Python traceback is
+not printed by the CLI.
 
 ## Multispecies V2 models
 
@@ -110,46 +178,29 @@ small number of predictions. Checkpoints requiring per-window active-RMS level
 normalization automatically use the reference frontend even when compact-crop
 is selected.
 
-### Inference contract
+### Multispecies inference contract
 
-The model artifact must be loadable by:
+The model artifact must be loadable through its dedicated model type:
 
 ```python
-get_model_inference(model_type="podsai", model_path=VALUE)
+get_model_inference(
+    model_type="multispecies_cetacean",
+    model_path=VALUE,
+    inference_path="compact-crop",
+)
 ```
 
-The loaded PODS-AI backend must expose a callable `predict()` method. Its
-input and result contract is:
+The returned backend exposes `predict()` and follows the shared prediction
+mapping contract, including `global_prediction_label`, ordered
+`global_prediction_labels`, `global_confidence`, `local_predictions`,
+`local_confidences`, and `per_class_probabilities`. Its output label space is
+`other`, `humpback`, `resident`, and `transient`; it does not use PODS-AI's
+confidence/event thresholds or its `mean_thresholded` and `mean_top_k`
+aggregation strategies.
 
-- Input audio is decoded as mono at 16 kHz.
-- Analysis uses 3-second windows with a 2-second hop.
-- Inference uses a confidence threshold of `0.5` by default. The default
-  positive-event threshold is 2, scaled down for shorter clips.
-- The Hugging Face audio-classification configuration provides `id2label` and
-  `label2id` and includes at least one supported background label: `other`,
-  `abiotic`, `water`, `vessel`, `jingle`, `human`, or `bird`.
-- The prediction mapping contains `global_prediction_label`,
-  `global_confidence`, `local_predictions`, `local_confidences`, and
-  `per_class_probabilities`. `global_prediction_labels` may also be present.
-- Confidence values are numeric values in the inclusive range `[0, 1]`.
-
-An artifact that cannot be loaded by this backend or a factory result without
-`predict()` is rejected before any test sample is evaluated.
-
-### Model value resolution
-
-1. If `VALUE` resolves to an existing file or directory, it is passed to the
-   loader as a local model path. The command expands `~` before loading.
-2. A missing value beginning with `./`, `../`, `~`, `/`, `\`, or a Windows
-   drive letter is treated as a missing local path and rejected before loading.
-3. Other missing values are passed to the Hugging Face loader as repository
-   IDs. `--custom-model-revision` is forwarded for these values; it is ignored
-   for local paths.
-
-Invalid repository IDs, unavailable repositories, permission failures, and
-incompatible artifacts are reported as a single custom-model loading error
-that includes the loader exception type and message. A Python traceback is
-not printed by the CLI.
+`--multispecies-model-path` uses the same local-path-versus-Hugging-Face-ID
+resolution rules described above. `--multispecies-model-revision` is forwarded
+for a Hugging Face ID and ignored for a local checkpoint directory.
 
 ## Evaluation definitions
 
