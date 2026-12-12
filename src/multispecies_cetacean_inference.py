@@ -374,7 +374,7 @@ def aggregate_probabilities(
     if candidates:
         global_labels = sorted(
             candidates,
-            key=lambda label: candidates[label][0],
+            key=lambda label: candidates[label],
             reverse=True,
         )
         global_label = global_labels[0]
