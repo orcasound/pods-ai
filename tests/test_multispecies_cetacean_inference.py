@@ -1,13 +1,17 @@
 """Unit tests for multispecies-cetacean score aggregation."""
 
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
+import torch
 
 from multispecies_cetacean_inference import (
     AggregationConfig,
     aggregate_probabilities,
 )
 from multispecies_cetacean_inference_full_spectrogram import (
+    FullSpectrogramMultispeciesCetaceanInference,
     _frame_index_for_sample,
     _pad_audio_to_segment,
 )
@@ -173,3 +177,50 @@ def test_full_spectrogram_offsets_use_absolute_waveform_positions():
 
     assert starts == [0, 2, 4, 6, 8, 10, 12, 15]
     assert starts[-1] != 7 * round(sample_hop / frame_shift_samples)
+
+
+def test_full_spectrogram_matches_ast_fbank_settings_and_window_centering(
+    monkeypatch,
+):
+    import torchaudio
+
+    fbank_calls = []
+
+    def fake_fbank(waveform, **kwargs):
+        fbank_calls.append(kwargs)
+        frame_count = waveform.shape[-1] // 160
+        values = torch.arange(
+            frame_count * kwargs["num_mel_bins"], dtype=torch.float32
+        )
+        return values.reshape(frame_count, kwargs["num_mel_bins"])
+
+    monkeypatch.setattr(torchaudio.compliance.kaldi, "fbank", fake_fbank)
+    predictor = object.__new__(FullSpectrogramMultispeciesCetaceanInference)
+    predictor.level_normalization = False
+    predictor.mean_subtract = False
+    predictor.high_pass_filter = False
+    predictor.feature_extractor = SimpleNamespace(
+        num_mel_bins=2,
+        max_length=500,
+        mean=0.0,
+        std=1.0,
+        do_normalize=False,
+        hop_length=10.0,
+    )
+    predictor.compact_ast_frames = False
+    predictor.compact_position_embedding_mode = "crop"
+    predictor._segment_frame_cache = {}
+
+    input_values, mode = predictor._compute_input_values(
+        np.zeros(4 * 16_000, dtype=np.float32),
+        segment_duration=3.0,
+        hop_duration=2.0,
+    )
+
+    assert mode == "full_spectrogram_padded"
+    assert len(fbank_calls) == 2
+    assert all(call["htk_compat"] is True for call in fbank_calls)
+    assert all(call["use_energy"] is False for call in fbank_calls)
+    assert input_values.shape == (1, 500, 2)
+    assert input_values[0, :300].mean().item() == pytest.approx(0.0)
+    assert torch.count_nonzero(input_values[0, 300:]).item() == 0
