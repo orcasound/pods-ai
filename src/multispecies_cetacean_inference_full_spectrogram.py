@@ -47,6 +47,17 @@ def _pad_audio_to_segment(
     return np.asarray(result, dtype=np.float32)
 
 
+def _frame_index_for_sample(
+    sample_offset: int, frame_shift_samples: int
+) -> int:
+    """Map an absolute waveform position to its nearest feature frame."""
+    if sample_offset < 0:
+        raise ValueError("sample_offset must not be negative")
+    if frame_shift_samples < 1:
+        raise ValueError("frame_shift_samples must be positive")
+    return (sample_offset + frame_shift_samples // 2) // frame_shift_samples
+
+
 class FullSpectrogramMultispeciesCetaceanInference(
     MultispeciesCetaceanInference
 ):
@@ -254,8 +265,16 @@ class FullSpectrogramMultispeciesCetaceanInference(
             frame_shift=frame_shift_ms,
         )
 
-        frames_per_second = 1000.0 / frame_shift_ms
-        hop_frames = round(hop_duration * frames_per_second)
+        frame_shift_samples = int(
+            round(SAMPLE_RATE * frame_shift_ms / 1000.0)
+        )
+        if frame_shift_samples < 1:
+            raise ValueError("feature frame shift must be at least one sample")
+        if hop_samples < frame_shift_samples:
+            raise ValueError(
+                "hop_duration must be at least one feature frame "
+                f"({frame_shift_ms / 1000.0:g} seconds)"
+            )
         frame_cache_key = (segment_samples, num_mel_bins)
         segment_frames = self._segment_frame_cache.get(frame_cache_key)
         if segment_frames is None:
@@ -283,7 +302,9 @@ class FullSpectrogramMultispeciesCetaceanInference(
 
         windows: list[torch.Tensor] = []
         for index in range(positions):
-            start = index * hop_frames
+            start = _frame_index_for_sample(
+                index * hop_samples, frame_shift_samples
+            )
             window = full_fbank[start : start + segment_frames, :]
             if window.shape[0] < target_frames:
                 window = torch.nn.functional.pad(
