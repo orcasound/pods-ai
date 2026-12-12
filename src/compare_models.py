@@ -777,7 +777,7 @@ def main() -> int:
         default=None,
         metavar="PATH_OR_HF_ID",
         help=(
-            "Standalone multispecies-cetacean V2 checkpoint directory or "
+            "Standalone multispecies-cetacean checkpoint directory or "
             "Hugging Face repository ID. Required when multispecies is in --models."
         ),
     )
