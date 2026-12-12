@@ -37,6 +37,16 @@ DEFAULT_AST_FREQUENCY_STRIDE = 10
 DEFAULT_AST_TIME_STRIDE = 10
 
 
+def _pad_audio_to_segment(
+    audio: np.ndarray, segment_samples: int
+) -> np.ndarray:
+    """Return float32 audio padded to at least one complete model segment."""
+    result = np.asarray(audio, dtype=np.float32)
+    if len(result) < segment_samples:
+        result = np.pad(result, (0, segment_samples - len(result)))
+    return np.asarray(result, dtype=np.float32)
+
+
 class FullSpectrogramMultispeciesCetaceanInference(
     MultispeciesCetaceanInference
 ):
@@ -228,8 +238,12 @@ class FullSpectrogramMultispeciesCetaceanInference(
         do_normalize = bool(getattr(extractor, "do_normalize", True))
         frame_shift_ms = float(getattr(extractor, "hop_length", 10.0))
 
+        # Kaldi fbank requires at least one complete analysis frame. Padding to
+        # the model window length also matches the reference backend, which
+        # pads a short final waveform window before deterministic preprocessing.
+        analysis_audio = _pad_audio_to_segment(audio, segment_samples)
         waveform = torch.from_numpy(
-            self._preprocess_full_audio(audio)
+            self._preprocess_full_audio(analysis_audio)
         ).float().unsqueeze(0)
         full_fbank = torchaudio.compliance.kaldi.fbank(
             waveform,
