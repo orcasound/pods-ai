@@ -258,7 +258,9 @@ class FullSpectrogramMultispeciesCetaceanInference(
         ).float().unsqueeze(0)
         full_fbank = torchaudio.compliance.kaldi.fbank(
             waveform,
+            htk_compat=True,
             sample_frequency=SAMPLE_RATE,
+            use_energy=False,
             window_type="hanning",
             num_mel_bins=num_mel_bins,
             dither=0.0,
@@ -282,7 +284,9 @@ class FullSpectrogramMultispeciesCetaceanInference(
             segment_frames = int(
                 torchaudio.compliance.kaldi.fbank(
                     probe,
+                    htk_compat=True,
                     sample_frequency=SAMPLE_RATE,
+                    use_energy=False,
                     window_type="hanning",
                     num_mel_bins=num_mel_bins,
                     dither=0.0,
@@ -306,6 +310,10 @@ class FullSpectrogramMultispeciesCetaceanInference(
                 index * hop_samples, frame_shift_samples
             )
             window = full_fbank[start : start + segment_frames, :]
+            # ASTFeatureExtractor centers each utterance's fbank before
+            # padding. Do the same for every sliced waveform window so the
+            # optimized frontend preserves the reference feature scale.
+            window = window - window.mean()
             if window.shape[0] < target_frames:
                 window = torch.nn.functional.pad(
                     window, (0, 0, 0, target_frames - window.shape[0])
