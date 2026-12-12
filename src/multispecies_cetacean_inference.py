@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import math
 from dataclasses import dataclass, fields
+from numbers import Integral
 from pathlib import Path
 from typing import Any, Mapping, Optional
 
@@ -103,6 +104,13 @@ class AggregationConfig:
     @classmethod
     def from_mapping(cls, values: Optional[Mapping[str, Any]]) -> "AggregationConfig":
         source = values or {}
+        known_fields = {item.name for item in fields(cls)}
+        unknown_fields = sorted(set(source) - known_fields)
+        if unknown_fields:
+            formatted = ", ".join(repr(name) for name in unknown_fields)
+            raise ValueError(
+                f"unknown aggregation configuration key(s): {formatted}"
+            )
         result = cls(
             **{
                 item.name: source[item.name]
@@ -122,13 +130,19 @@ class AggregationConfig:
             raise ValueError("trigger_combination must be gate or product")
         if self.ecotype_mode not in {"srkw_tkw_conditional", "raw"}:
             raise ValueError("ecotype_mode must be srkw_tkw_conditional or raw")
-        if min(
-            self.top_k,
-            self.humpback_min_windows,
-            self.resident_min_windows,
-            self.transient_min_windows,
-        ) < 1:
-            raise ValueError("top_k and minimum-window settings must be positive")
+        for name in (
+            "top_k",
+            "humpback_min_windows",
+            "resident_min_windows",
+            "transient_min_windows",
+        ):
+            value = getattr(self, name)
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, Integral)
+                or value < 1
+            ):
+                raise ValueError(f"{name} must be a positive integer")
 
 
 class MultispeciesCetaceanModel(nn.Module):
