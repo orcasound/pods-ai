@@ -24,6 +24,10 @@ python src/compare_models.py [options]
 | `--models MODEL_LIST` | Comma-separated built-in names. Include `custom` to evaluate the custom PODS-AI model. Default: `orcahello,oldpodsai,podsai`. |
 | `--custom-model-path PATH_OR_HF_ID` | Local custom model file/directory, PODS-AI-compatible ONNX file, or Hugging Face repository ID. Required when `custom` is in `--models`; supplying it without `custom` adds `custom` automatically. |
 | `--custom-model-revision REVISION` | Optional revision for a custom Hugging Face model. Ignored for local paths. |
+| `--multispecies-model-path PATH_OR_HF_ID` | Standalone multispecies-cetacean V2 checkpoint directory or Hugging Face repository ID. Required when `multispecies` is selected. |
+| `--multispecies-model-revision REVISION` | Optional revision for a multispecies Hugging Face model. Ignored for local directories. |
+| `--multispecies-inference-path {compact-crop,reference}` | Multispecies feature-extraction implementation. Default: `compact-crop`. |
+| `--multispecies-aggregation-config JSON_PATH` | Optional JSON file that overrides the built-in multispecies aggregation operating point. |
 | `--orcahello-model-path PATH_OR_HF_ID` | OrcaHello model path, PODS-AI-compatible ONNX file, or Hub ID. Default: `orcasound/orcahello-srkw-detector-v1`. |
 | `--orcahello-model-revision REVISION` | Optional Hugging Face revision for OrcaHello. Used only when `--orcahello-model-path` is a Hub ID. |
 | `--podsai-model-path PATH_OR_HF_ID` | PODS-AI model path, ONNX file, or Hub ID for `oldpodsai` and `podsai`. Default: `davethaler/whale-call-detector`. |
@@ -40,6 +44,7 @@ Built-in model names map to these inference backends:
 | `orcahello` | OrcaHello | `--orcahello-model-revision` |
 | `oldpodsai` | PODS-AI | Pinned previous revision |
 | `podsai` | PODS-AI | `--podsai-model-revision` |
+| `multispecies` | Multispecies V2 trigger/source/ecotype AST | `--multispecies-model-revision` |
 
 Unknown names cause an error before model loading. The WAV directory must
 exist and contain at least one category WAV file. Supported background
@@ -48,9 +53,10 @@ and `bird`.
 
 Each run prints `dataset_version` in its log and comparison summary. The
 version source is unambiguous: a present JSON sidecar must contain a valid
-`git_tag`, otherwise an exact `TestingDataset.vMAJOR.MINOR.PATCH` tag on the
-checked-out repository `HEAD` is used when the WAV directory is the repository
-test set. If neither source exists, the result is `unversioned` with no tag.
+`git_tag`; otherwise, exactly one `TestingDataset.vMAJOR.MINOR.PATCH` tag must
+point at the checked-out repository `HEAD` when the WAV directory is the
+repository test set. If there is no sidecar and HEAD has zero or multiple
+matching tags, the result is `unversioned` with no tag.
 CSV manifests are sample lists only and never declare dataset versions.
 
 Use the exact `TestingDataset.vMAJOR.MINOR.PATCH` tag form. The sidecar tag
@@ -86,7 +92,7 @@ Custom models are PODS-AI-compatible multi-class models. They use the same
 category-membership evaluation as `oldpodsai` and `podsai`,
 including the confusion matrix, F1, and FP/FN calculations.
 
-### Inference contract
+### PODS-AI inference contract
 
 The model artifact must be loadable by:
 
@@ -114,16 +120,21 @@ input and result contract is:
   is the mean raw probability of the fallback class across
   all segments, or `0.0` if no segments are available.
 
-An artifact that cannot be loaded by this backend or a factory result without
-`predict()` is rejected before any test sample is evaluated.
+When the custom model's turn is reached, an artifact that cannot be loaded by
+this backend, or a factory result without `predict()`, is rejected before any
+test sample is evaluated for that model. Models listed earlier in `--models`
+may already have completed evaluation.
 
-### Model value resolution
+### Custom model value resolution
 
 1. If `VALUE` resolves to an existing file or directory, it is passed to the
    loader as a local model path. The command expands `~` before loading.
 2. A missing value beginning with `./`, `../`, `~`, `/`, `\`, or a Windows
    drive letter is treated as a missing local path and rejected before loading.
-3. Other missing values are passed to the Hugging Face loader as repository
+3. A value ending in `.onnx` is treated as a local ONNX file. If it does not
+   exist, evaluation reports `ONNX file not found`; it is not interpreted as a
+   Hugging Face repository ID.
+4. Other missing values are passed to the Hugging Face loader as repository
    IDs. `--custom-model-revision` is forwarded for these values; it is ignored
    for local paths.
 
@@ -131,6 +142,71 @@ Invalid repository IDs, unavailable repositories, permission failures, and
 incompatible artifacts are reported as a single custom-model loading error
 that includes the loader exception type and message. A Python traceback is
 not printed by the CLI.
+
+## Multispecies V2 models
+
+The `multispecies` model name loads a standalone multispecies-cetacean V2
+checkpoint through its dedicated trigger/source/ecotype backend. For example:
+
+```text
+python src/compare_models.py \
+  --models podsai,multispecies \
+  --multispecies-model-path aibatchelor22/multi_species_v2_epoch_9_pca_mix_and_filter_aug
+```
+
+The checkpoint must contain `config.json`, `preprocessor_config.json`, model
+weights, and `multispecies_cetacean_config.json`. Deterministic preprocessing
+(mean subtraction, high-pass filtering, and optional active-RMS normalization)
+is read from the checkpoint metadata. Training-only augmentation is not used.
+
+This backend evaluates mono 16 kHz audio in 3-second windows with a 2-second
+hop. Its trigger, source, and ecotype probabilities are aggregated into
+`humpback`, `resident`, `transient`, and `other`. ONNX export is not yet
+supported for this multi-head backend. Because this model does not separate
+bird, human, vessel, jingle, and water, those categories are scored against its
+collapsed `other` output; the three whale categories remain class-aware.
+
+The default aggregation settings are the operating point selected on the held-out
+60-second validation set: gated trigger combination; trigger threshold 0.25;
+KW/HW source thresholds 0.50/0.75; resident/transient ecotype thresholds
+0.00/0.40; and final humpback/resident/transient thresholds 0.40/0.02/0.10.
+The top-k and support defaults are 3 and 1/2/1 windows, respectively.
+Checkpoint aggregation metadata or an explicit
+`--multispecies-aggregation-config` file can override this operating point.
+
+`compare_models.py` uses the deployment-oriented `compact-crop` inference path
+by default. It computes one full-recording spectrogram, slices overlapping
+feature windows from it, and crops the AST positional grid to the learned
+positions occupied by a real 3-second clip. Use
+`--multispecies-inference-path reference` to compute every 3-second frontend
+independently. Compact-crop is faster but is an approximation and can change a
+small number of predictions. Checkpoints requiring per-window active-RMS level
+normalization automatically use the reference frontend even when compact-crop
+is selected.
+
+### Multispecies inference contract
+
+The model artifact must be loadable through its dedicated model type:
+
+```python
+get_model_inference(
+    model_type="multispecies_cetacean",
+    model_path=VALUE,
+    inference_path="compact-crop",
+)
+```
+
+The returned backend exposes `predict()` and follows the shared prediction
+mapping contract, including `global_prediction_label`, ordered
+`global_prediction_labels`, `global_confidence`, `local_predictions`,
+`local_confidences`, and `per_class_probabilities`. Its output label space is
+`other`, `humpback`, `resident`, and `transient`; it does not use PODS-AI's
+confidence/event thresholds or its `mean_thresholded` and `mean_top_k`
+aggregation strategies.
+
+`--multispecies-model-path` uses the same local-path-versus-Hugging-Face-ID
+resolution rules described above. `--multispecies-model-revision` is forwarded
+for a Hugging Face ID and ignored for a local checkpoint directory.
 
 ## Evaluation definitions
 
