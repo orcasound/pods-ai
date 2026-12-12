@@ -319,6 +319,123 @@ def test_custom_model_uses_category_membership_for_abiotic():
     assert is_correct_prediction("abiotic", "other", "orcahello", ["other"])
 
 
+def test_multispecies_model_uses_exact_category_membership():
+    """The multispecies backend is class-aware with collapsed background."""
+    from compare_models import is_correct_prediction
+
+    assert is_correct_prediction(
+        "resident", "resident", "multispecies", ["resident"]
+    )
+    assert not is_correct_prediction(
+        "transient", "resident", "multispecies", ["resident"]
+    )
+    assert is_correct_prediction(
+        "vessel", "other", "multispecies", []
+    )
+    assert is_correct_prediction(
+        "bird", "other", "multispecies", ["other"]
+    )
+    assert not is_correct_prediction(
+        "human", "humpback", "multispecies", ["humpback"]
+    )
+
+
+def test_evaluate_model_uses_public_name_for_multispecies_scoring(tmp_path):
+    """Inference backend names do not leak into comparison scoring rules."""
+    from compare_models import evaluate_model
+
+    wav_dir = tmp_path / "testing-wav"
+    wav_files = _make_wav(wav_dir, "transient")
+    prediction = {
+        "global_prediction_label": "humpback",
+        "global_prediction_labels": ["humpback"],
+        "predict_time": 0.1,
+    }
+    with patch("compare_models.run_inference", return_value=prediction):
+        result = evaluate_model(
+            "multispecies_cetacean",
+            None,
+            wav_files,
+            wav_dir,
+            result_model_type="multispecies",
+        )
+
+    assert result.model_type == "multispecies"
+    assert result.correct == 0
+
+
+def test_main_loads_multispecies_hugging_face_model(tmp_path):
+    """The dedicated multispecies CLI option selects the multi-head backend."""
+    from compare_models import ModelResult, main
+
+    wav_dir = tmp_path / "testing-wav"
+    _make_wav(wav_dir, "resident")
+    args = [
+        "compare_models.py",
+        "--wav-dir", str(wav_dir),
+        "--models", "multispecies",
+        "--multispecies-model-path", "example/multispecies-v2",
+        "--multispecies-model-revision", "abc123",
+        "--max-samples", "1",
+    ]
+    model = type("Model", (), {"predict": lambda self, _: {}})()
+    with patch.object(sys, "argv", args), \
+         patch("compare_models.get_model_inference", return_value=model) as load_model, \
+         patch("compare_models.evaluate_model", return_value=ModelResult("multispecies")) as evaluate:
+        assert main() == 0
+
+    load_model.assert_called_once_with(
+        model_type="multispecies_cetacean",
+        model_path="example/multispecies-v2",
+        model_revision="abc123",
+        inference_path="compact-crop",
+    )
+    assert evaluate.call_args.kwargs["model_type"] == "multispecies_cetacean"
+    assert evaluate.call_args.kwargs["result_model_type"] == "multispecies"
+
+
+def test_main_can_select_reference_multispecies_inference(tmp_path):
+    """The deployment-oriented default can be replaced with exact inference."""
+    from compare_models import ModelResult, main
+
+    wav_dir = tmp_path / "testing-wav"
+    _make_wav(wav_dir, "resident")
+    args = [
+        "compare_models.py",
+        "--wav-dir", str(wav_dir),
+        "--models", "multispecies",
+        "--multispecies-model-path", "example/multispecies-v2",
+        "--multispecies-inference-path", "reference",
+        "--max-samples", "1",
+    ]
+    model = type("Model", (), {"predict": lambda self, _: {}})()
+    with patch.object(sys, "argv", args), \
+         patch("compare_models.get_model_inference", return_value=model) as load_model, \
+         patch("compare_models.evaluate_model", return_value=ModelResult("multispecies")):
+        assert main() == 0
+
+    assert load_model.call_args.kwargs["inference_path"] == "reference"
+
+
+def test_main_requires_multispecies_model_path(tmp_path, capsys):
+    """Selecting multispecies without a checkpoint is rejected before loading."""
+    from compare_models import main
+
+    wav_dir = tmp_path / "testing-wav"
+    _make_wav(wav_dir, "resident")
+    args = [
+        "compare_models.py",
+        "--wav-dir", str(wav_dir),
+        "--models", "multispecies",
+    ]
+    with patch.object(sys, "argv", args), \
+         patch("compare_models.get_model_inference") as load_model:
+        assert main() == 1
+
+    load_model.assert_not_called()
+    assert "--multispecies-model-path" in capsys.readouterr().err
+
+
 # ---------------------------------------------------------------------------
 # Tests for load_test_samples()
 # ---------------------------------------------------------------------------
