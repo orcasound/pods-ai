@@ -292,7 +292,8 @@ def get_model_inference(model_path: Optional[str] = None, model_type: str = "pod
             )
         if isinstance(model_path, str) and model_path.lower().endswith(".onnx"):
             raise ValueError(
-                "ONNX inference is not yet supported for multispecies_cetacean models"
+                "ONNX inference is not supported for multispecies_cetacean "
+                "models; use a checkpoint directory or Hugging Face repository ID"
             )
         inference_path = kwargs.pop("inference_path", "reference")
         if inference_path == "compact-crop":

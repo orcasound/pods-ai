@@ -1113,8 +1113,8 @@ def main() -> int:
                 return 1
             if is_onnx_format and model_type == "multispecies":
                 print(
-                    "ONNX is not yet supported for the multispecies backend; "
-                    "use a local checkpoint directory or Hugging Face repository ID.",
+                    "ONNX is not supported for the multispecies backend; use a "
+                    "local checkpoint directory or Hugging Face repository ID.",
                     file=sys.stderr,
                 )
                 return 1
