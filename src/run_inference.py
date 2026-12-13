@@ -516,11 +516,11 @@ def main() -> int:
     parser.add_argument(
         "--model",
         default="podsai",
-        choices=("podsai", "multispecies_cetacean", "orcahello"),
+        choices=("podsai", "mcd", "orcahello"),
         help=(
             "Model type to use (default: podsai). "
             "podsai: 8-class model (water, resident, transient, humpback, vessel, jingle, human, bird). "
-            "multispecies_cetacean: V2 trigger/source/ecotype AST model. "
+            "mcd: Multispecies Cetacean Detector trigger/source/ecotype AST model. "
             "orcahello: 2-class SRKW detector (other, resident) using the OrcaHello ResNet50 model."
         ),
     )
@@ -656,9 +656,12 @@ def main() -> int:
                 return 1
 
         try:
+            inference_model_type = (
+                "multispecies_cetacean" if args.model == "mcd" else args.model
+            )
             results = run_inference(
                 wav_path,
-                model_type=args.model,
+                model_type=inference_model_type,
                 model_path=args.model_path,
                 model_revision=args.model_revision,
                 model_variant=args.type,

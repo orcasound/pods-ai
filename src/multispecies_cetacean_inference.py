@@ -85,19 +85,19 @@ class AggregationConfig:
     defaults when a different deployment-specific operating point is required.
     """
 
-    trigger_threshold: float = 0.25
-    trigger_combination: str = "gate"
+    trigger_threshold: float = 0.20
+    trigger_combination: str = "product"
     ecotype_mode: str = "srkw_tkw_conditional"
-    kw_source_threshold: float = 0.50
-    hw_source_threshold: float = 0.75
-    resident_ecotype_threshold: float = 0.00
-    transient_ecotype_threshold: float = 0.40
-    humpback_threshold: float = 0.40
-    resident_threshold: float = 0.02
-    transient_threshold: float = 0.10
-    top_k: int = 3
+    kw_source_threshold: float = 0.00
+    hw_source_threshold: float = 0.90
+    resident_ecotype_threshold: float = 0.25
+    transient_ecotype_threshold: float = 0.60
+    humpback_threshold: float = 0.10
+    resident_threshold: float = 0.70
+    transient_threshold: float = 0.50
+    top_k: int = 2
     humpback_min_windows: int = 1
-    resident_min_windows: int = 2
+    resident_min_windows: int = 3
     transient_min_windows: int = 1
     smoothing: bool = False
 

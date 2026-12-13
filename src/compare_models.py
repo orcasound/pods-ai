@@ -7,7 +7,8 @@ Compare multiple models on a test set of audio samples.
 Usage:
     python compare_models.py [options]
 
-Loads a test set from WAV files under output/testing-wav, then runs each enabled model (orcahello, oldpodsai, or podsai) 
+Loads a test set from WAV files under output/testing-wav, then runs each enabled
+model (orcahello, oldpodsai, podsai, or MCD).
 on the corresponding 60-second WAV files.
 
 Reports correct identifications, whale-class F1, and per-whale-class false-positive/false-negative rates per model.
@@ -18,6 +19,8 @@ A "correct" identification means:
   - For custom, podsai, and oldpodsai, the actual category is present in the model's
     multi-label prediction set (with a single-label fallback for older models).
     Abiotic samples also accept water, vessel, or jingle predictions.
+  - For MCD, the exact whale class must be present in the multi-label prediction
+    set; non-whale classes are collapsed to "other".
 
 For each whale class X (resident, transient, humpback):
   - X false positives are samples predicted as X when the correct label was not X.
@@ -63,7 +66,7 @@ MODEL_TYPE_TO_INFERENCE_TYPE = {
     "orcahello": "orcahello",
     "oldpodsai": "podsai",
     "podsai": "podsai",
-    "multispecies": "multispecies_cetacean",
+    "mcd": "multispecies_cetacean",
 }
 CUSTOM_MODEL_TYPE = "podsai"
 DEFAULT_MODELS = "orcahello,oldpodsai,podsai"
@@ -274,7 +277,7 @@ def is_exact_match_model(model_type: str) -> bool:
         "custom",
         "podsai",
         "oldpodsai",
-        "multispecies",
+        "mcd",
     }
 
 
@@ -526,7 +529,7 @@ def is_correct_prediction(
         True when the prediction is correct under the model-specific summary rules.
     """
     labels = predicted_labels or [predicted_label]
-    if model_type == "multispecies":
+    if model_type == "mcd":
         if actual_label in BACKGROUND_LABELS:
             return not WHALE_CLASS_NAMES.intersection(labels)
         return actual_label in labels
@@ -588,7 +591,7 @@ def evaluate_model(
     """
     comparison_model_type = result_model_type or model_type
     scoring_model_type = (
-        "multispecies" if model_type == "multispecies_cetacean" else model_type
+        "mcd" if model_type == "multispecies_cetacean" else model_type
     )
     result = ModelResult(
         model_type=comparison_model_type,
@@ -769,7 +772,7 @@ def print_summary(
     print("  Accuracy     = Correct / Evaluated")
     print("  Correct      = orcahello: resident vs other; oldpodsai/podsai/custom: category in prediction set")
     print("                 abiotic also accepts water, vessel, or jingle")
-    print("                 multispecies: exact whale class or collapsed non-whale 'other'")
+    print("                 mcd: exact whale class or collapsed non-whale 'other'")
     print("  F1           = macro F1 over humpback, resident, and transient classes that are present")
     print("  [R|T|H]FP%   = among non-[R|T|H] samples, fraction predicted as that class")
     print("  [R|T|H]FN%   = among actual samples of that class, fraction predicted as another class")
@@ -836,39 +839,39 @@ def main() -> int:
         ),
     )
     parser.add_argument(
-        "--multispecies-model-path",
+        "--mcd-model-path",
         default=None,
         metavar="PATH_OR_HF_ID",
         help=(
-            "Standalone multispecies-cetacean V2 checkpoint directory or "
-            "Hugging Face repository ID. Required when multispecies is in --models."
+            "Standalone MCD checkpoint directory or Hugging Face repository ID. "
+            "Required when mcd is in --models."
         ),
     )
     parser.add_argument(
-        "--multispecies-model-revision",
+        "--mcd-model-revision",
         default=None,
         metavar="REVISION",
         help=(
-            "Optional revision for a multispecies Hugging Face checkpoint. "
+            "Optional revision for an MCD Hugging Face checkpoint. "
             "Ignored for local directories."
         ),
     )
     parser.add_argument(
-        "--multispecies-inference-path",
+        "--mcd-inference-path",
         choices=("compact-crop", "reference"),
         default="compact-crop",
         help=(
-            "Multispecies feature-extraction path. compact-crop computes one "
+            "MCD feature-extraction path. compact-crop computes one "
             "spectrogram per recording and is the deployment-oriented default; "
             "reference computes every 3-second window independently."
         ),
     )
     parser.add_argument(
-        "--multispecies-aggregation-config",
+        "--mcd-aggregation-config",
         default=None,
         metavar="JSON_PATH",
         help=(
-            "Optional JSON file containing multispecies trigger/source/ecotype "
+            "Optional JSON file containing MCD trigger/source/ecotype "
             "thresholds and temporal aggregation settings."
         ),
     )
@@ -984,15 +987,15 @@ def main() -> int:
                 "--custom-model-revision requires custom in --models or "
                 "--custom-model-path"
             )
-        if args.multispecies_model_path is not None and "multispecies" not in models:
-            models.append("multispecies")
+        if args.mcd_model_path is not None and "mcd" not in models:
+            models.append("mcd")
         if (
-            args.multispecies_model_revision is not None
-            and "multispecies" not in models
+            args.mcd_model_revision is not None
+            and "mcd" not in models
         ):
             raise ValueError(
-                "--multispecies-model-revision requires multispecies in --models "
-                "or --multispecies-model-path"
+                "--mcd-model-revision requires mcd in --models "
+                "or --mcd-model-path"
             )
         parsed_models = [parse_model_spec(model) for model in models]
 
@@ -1049,10 +1052,9 @@ def main() -> int:
             raise ValueError(
                 "custom is listed in --models but --custom-model-path was not provided"
             )
-        if "multispecies" in seen_models and args.multispecies_model_path is None:
+        if "mcd" in seen_models and args.mcd_model_path is None:
             raise ValueError(
-                "multispecies is listed in --models but "
-                "--multispecies-model-path was not provided"
+                "mcd is listed in --models but --mcd-model-path was not provided"
             )
         custom_path = None
         custom_path_is_local = False
@@ -1060,11 +1062,11 @@ def main() -> int:
             custom_path, custom_path_is_local = resolve_custom_model_path(
                 args.custom_model_path
             )
-        if args.multispecies_model_path is not None:
-            multispecies_path, _ = resolve_custom_model_path(
-                args.multispecies_model_path
+        if args.mcd_model_path is not None:
+            mcd_path, _ = resolve_custom_model_path(
+                args.mcd_model_path
             )
-            args.multispecies_model_path = multispecies_path
+            args.mcd_model_path = mcd_path
         model_specs = [
             (display_name, inference_type, custom_path if display_name == "custom" else None)
             for display_name, inference_type, _ in parsed_models
@@ -1077,13 +1079,13 @@ def main() -> int:
         "orcahello": args.orcahello_model_path,
         "oldpodsai": args.podsai_model_path,
         "podsai": args.podsai_model_path,
-        "multispecies": args.multispecies_model_path,
+        "mcd": args.mcd_model_path,
     }
     model_revisions: dict[str, Optional[str]] = {
         "orcahello": args.orcahello_model_revision,
         "oldpodsai": PREVIOUS_PODSAI_MODEL_REVISION,
         "podsai": args.podsai_model_revision,
-        "multispecies": args.multispecies_model_revision,
+        "mcd": args.mcd_model_revision,
     }
 
     # Validate max_samples if specified.
@@ -1131,15 +1133,15 @@ def main() -> int:
     if dataset_metadata.git_tag:
         print(f"dataset_git_tag: {dataset_metadata.git_tag}")
     print(f"Models to evaluate: {', '.join(models)}")
-    if "multispecies" in seen_models:
+    if "mcd" in seen_models:
         print(
-            "Multispecies inference path: "
-            f"{args.multispecies_inference_path}"
+            "MCD inference path: "
+            f"{args.mcd_inference_path}"
         )
-        if args.multispecies_aggregation_config:
+        if args.mcd_aggregation_config:
             print(
-                "Multispecies aggregation config: "
-                f"{args.multispecies_aggregation_config}"
+                "MCD aggregation config: "
+                f"{args.mcd_aggregation_config}"
             )
     print()
 
@@ -1171,9 +1173,9 @@ def main() -> int:
             if is_onnx_format and not Path(effective_model_path).is_file():
                 print(f"ONNX file not found: {effective_model_path}", file=sys.stderr)
                 return 1
-            if is_onnx_format and model_type == "multispecies":
+            if is_onnx_format and model_type == "mcd":
                 print(
-                    "ONNX is not supported for the multispecies backend; use a "
+                    "ONNX is not supported for the MCD backend; use a "
                     "local checkpoint directory or Hugging Face repository ID.",
                     file=sys.stderr,
                 )
@@ -1206,20 +1208,20 @@ def main() -> int:
                 kwargs = {}
                 kwargs["model_revision"] = effective_revision
 
-                if model_type == "multispecies":
-                    kwargs["inference_path"] = args.multispecies_inference_path
-                    if args.multispecies_aggregation_config:
-                        config_path = Path(args.multispecies_aggregation_config)
+                if model_type == "mcd":
+                    kwargs["inference_path"] = args.mcd_inference_path
+                    if args.mcd_aggregation_config:
+                        config_path = Path(args.mcd_aggregation_config)
                         if not config_path.is_file():
                             raise FileNotFoundError(
-                                "Multispecies aggregation config not found: "
+                                "MCD aggregation config not found: "
                                 f"{config_path}"
                             )
                         with config_path.open("r", encoding="utf-8") as handle:
                             aggregation_config = json.load(handle)
                         if not isinstance(aggregation_config, dict):
                             raise ValueError(
-                                "Multispecies aggregation config must contain a JSON object"
+                                "MCD aggregation config must contain a JSON object"
                             )
                         kwargs["aggregation_config"] = aggregation_config
 
