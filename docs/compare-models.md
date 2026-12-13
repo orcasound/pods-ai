@@ -24,10 +24,10 @@ python src/compare_models.py [options]
 | `--models MODEL_LIST` | Comma-separated built-in names. Include `custom` to evaluate the custom PODS-AI model. Default: `orcahello,oldpodsai,podsai`. |
 | `--custom-model-path PATH_OR_HF_ID` | Local custom model file/directory, PODS-AI-compatible ONNX file, or Hugging Face repository ID. Required when `custom` is in `--models`; supplying it without `custom` adds `custom` automatically. |
 | `--custom-model-revision REVISION` | Optional revision for a custom Hugging Face model. Ignored for local paths. |
-| `--multispecies-model-path PATH_OR_HF_ID` | Standalone multispecies-cetacean V2 checkpoint directory or Hugging Face repository ID. Required when `multispecies` is selected. |
-| `--multispecies-model-revision REVISION` | Optional revision for a multispecies Hugging Face model. Ignored for local directories. |
-| `--multispecies-inference-path {compact-crop,reference}` | Multispecies feature-extraction implementation. Default: `compact-crop`. |
-| `--multispecies-aggregation-config JSON_PATH` | Optional JSON file that overrides the built-in multispecies aggregation operating point. |
+| `--mcd-model-path PATH_OR_HF_ID` | Standalone MCD checkpoint directory or Hugging Face repository ID. Required when `mcd` is selected. |
+| `--mcd-model-revision REVISION` | Optional revision for an MCD Hugging Face model. Ignored for local directories. |
+| `--mcd-inference-path {compact-crop,reference}` | MCD feature-extraction implementation. Default: `compact-crop`. |
+| `--mcd-aggregation-config JSON_PATH` | Optional JSON file that overrides the built-in MCD aggregation operating point. |
 | `--orcahello-model-path PATH_OR_HF_ID` | OrcaHello model path, PODS-AI-compatible ONNX file, or Hub ID. Default: `orcasound/orcahello-srkw-detector-v1`. |
 | `--orcahello-model-revision REVISION` | Optional Hugging Face revision for OrcaHello. Used only when `--orcahello-model-path` is a Hub ID. |
 | `--podsai-model-path PATH_OR_HF_ID` | PODS-AI model path, ONNX file, or Hub ID for `oldpodsai` and `podsai`. Default: `davethaler/whale-call-detector`. |
@@ -44,7 +44,7 @@ Built-in model names map to these inference backends:
 | `orcahello` | OrcaHello | `--orcahello-model-revision` |
 | `oldpodsai` | PODS-AI | Pinned previous revision |
 | `podsai` | PODS-AI | `--podsai-model-revision` |
-| `multispecies` | Multispecies V2 trigger/source/ecotype AST | `--multispecies-model-revision` |
+| `mcd` | Multispecies Cetacean Detector trigger/source/ecotype AST | `--mcd-model-revision` |
 
 Unknown names cause an error before model loading. The WAV directory must
 exist and contain at least one category WAV file. Supported background
@@ -200,15 +200,16 @@ incompatible artifacts are reported as a single custom-model loading error
 that includes the loader exception type and message. A Python traceback is
 not printed by the CLI.
 
-## Multispecies V2 models
+## MCD models
 
-The `multispecies` model name loads a standalone multispecies-cetacean V2
-checkpoint through its dedicated trigger/source/ecotype backend. For example:
+The `mcd` model name loads the Multispecies Cetacean Detector through its
+internal `multispecies_cetacean` trigger/source/ecotype backend. The internal
+backend name is not a CLI model name. For example:
 
 ```text
 python src/compare_models.py \
-  --models podsai,multispecies \
-  --multispecies-model-path aibatchelor22/multi_species_v2_epoch_9_pca_mix_and_filter_aug
+  --models podsai,mcd \
+  --mcd-model-path aibatchelor22/multi_species_v2_epoch_9_pca_mix_and_filter_aug
 ```
 
 The checkpoint must contain `config.json`, `preprocessor_config.json`, model
@@ -224,18 +225,18 @@ bird, human, vessel, jingle, and water, those categories are scored against its
 collapsed `other` output; the three whale categories remain class-aware.
 
 The default aggregation settings are the operating point selected on the held-out
-60-second validation set: gated trigger combination; trigger threshold 0.25;
-KW/HW source thresholds 0.50/0.75; resident/transient ecotype thresholds
-0.00/0.40; and final humpback/resident/transient thresholds 0.40/0.02/0.10.
-The top-k and support defaults are 3 and 1/2/1 windows, respectively.
+60-second validation set: product trigger combination; trigger threshold 0.20;
+KW/HW source thresholds 0.00/0.90; resident/transient ecotype thresholds
+0.25/0.60; and final humpback/resident/transient thresholds 0.10/0.70/0.50.
+The top-k and support defaults are 2 and 1/3/1 windows, respectively.
 Checkpoint aggregation metadata or an explicit
-`--multispecies-aggregation-config` file can override this operating point.
+`--mcd-aggregation-config` file can override this operating point.
 
 `compare_models.py` uses the deployment-oriented `compact-crop` inference path
 by default. It computes one full-recording spectrogram, slices overlapping
 feature windows from it, and crops the AST positional grid to the learned
 positions occupied by a real 3-second clip. Use
-`--multispecies-inference-path reference` to compute every 3-second frontend
+`--mcd-inference-path reference` to compute every 3-second frontend
 independently. Compact-crop is faster but is an approximation and can change a
 small number of predictions. Checkpoints requiring per-window active-RMS level
 normalization automatically use the reference frontend even when compact-crop
@@ -261,8 +262,8 @@ mapping contract, including `global_prediction_label`, ordered
 confidence/event thresholds or its `mean_thresholded` and `mean_top_k`
 aggregation strategies.
 
-`--multispecies-model-path` uses the same local-path-versus-Hugging-Face-ID
-resolution rules described above. `--multispecies-model-revision` is forwarded
+`--mcd-model-path` uses the same local-path-versus-Hugging-Face-ID
+resolution rules described above. `--mcd-model-revision` is forwarded
 for a Hugging Face ID and ignored for a local checkpoint directory.
 
 ## Evaluation definitions
