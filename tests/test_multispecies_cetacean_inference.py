@@ -57,6 +57,20 @@ def test_aggregation_config_rejects_invalid_threshold():
         AggregationConfig.from_mapping({"trigger_threshold": 1.5})
 
 
+@pytest.mark.parametrize("invalid_value", ["0.9", True, None])
+def test_aggregation_config_rejects_non_numeric_threshold(invalid_value):
+    """Reject nonnumeric JSON values for probability thresholds."""
+    with pytest.raises(ValueError, match="must be a number"):
+        AggregationConfig.from_mapping({"trigger_threshold": invalid_value})
+
+
+@pytest.mark.parametrize("invalid_value", ["false", 0, 1, None])
+def test_aggregation_config_requires_boolean_smoothing(invalid_value):
+    """Reject values that are truthy or falsey but are not JSON Booleans."""
+    with pytest.raises(ValueError, match="smoothing must be a Boolean"):
+        AggregationConfig.from_mapping({"smoothing": invalid_value})
+
+
 def test_aggregation_config_rejects_unknown_keys():
     """Reject misspelled or otherwise unknown aggregation settings."""
     with pytest.raises(

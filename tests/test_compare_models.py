@@ -340,8 +340,8 @@ def test_multispecies_model_uses_exact_category_membership():
     )
 
 
-def test_evaluate_model_uses_public_name_for_multispecies_scoring(tmp_path):
-    """Inference backend names do not leak into comparison scoring rules."""
+def test_evaluate_model_uses_backend_for_multispecies_scoring(tmp_path):
+    """Direct backend calls retain multispecies class-aware scoring."""
     from compare_models import evaluate_model
 
     wav_dir = tmp_path / "testing-wav"
@@ -351,16 +351,45 @@ def test_evaluate_model_uses_public_name_for_multispecies_scoring(tmp_path):
         "global_prediction_labels": ["humpback"],
         "predict_time": 0.1,
     }
-    with patch("compare_models.run_inference", return_value=prediction):
+    with patch(
+        "compare_models.run_inference", return_value=prediction
+    ) as run_model:
         result = evaluate_model(
             "multispecies_cetacean",
             None,
             wav_files,
             wav_dir,
-            result_model_type="multispecies",
         )
 
-    assert result.model_type == "multispecies"
+    run_model.assert_called_once()
+    assert run_model.call_args.kwargs["model_type"] == "multispecies_cetacean"
+    assert result.model_type == "multispecies_cetacean"
+    assert result.evaluated == 1
+    assert result.correct == 0
+
+
+def test_onnx_display_name_does_not_select_orcahello_binary_scoring(tmp_path):
+    """PODS-AI ONNX results use exact scoring despite an OrcaHello label."""
+    from compare_models import evaluate_model
+
+    wav_dir = tmp_path / "testing-wav"
+    wav_files = _make_wav(wav_dir, "humpback")
+    prediction = {
+        "global_prediction_label": "transient",
+        "global_prediction_labels": ["transient"],
+        "predict_time": 0.1,
+    }
+    with patch("compare_models.run_inference", return_value=prediction):
+        result = evaluate_model(
+            "podsai",
+            None,
+            wav_files,
+            wav_dir,
+            result_model_type="orcahello",
+        )
+
+    assert result.model_type == "orcahello"
+    assert result.evaluated == 1
     assert result.correct == 0
 
 
