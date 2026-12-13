@@ -1480,6 +1480,30 @@ def test_cli_forwards_split_threshold_options(tmp_path):
         Path(wav_path).unlink(missing_ok=True)
 
 
+def test_cli_maps_public_mcd_name_to_internal_backend(tmp_path):
+    """Expose MCD publicly while dispatching through the internal backend name."""
+    from run_inference import main
+
+    wav_path = tmp_path / "clip.wav"
+    wav_path.touch()
+    with patch(
+        "sys.argv",
+        [
+            "run_inference.py",
+            str(wav_path),
+            "--model", "mcd",
+            "--model-path", "example/mcd",
+        ],
+    ), patch(
+        "run_inference.run_inference",
+        return_value={"global_prediction_label": "other"},
+    ) as infer, patch("run_inference.print_results"):
+        assert main() == 0
+
+    assert infer.call_args.kwargs["model_type"] == "multispecies_cetacean"
+    assert infer.call_args.kwargs["model_path"] == "example/mcd"
+
+
 @pytest.mark.parametrize("strategy,segment_threshold,expected_count", [
     ("default", 0.9, 0),
     ("mean_thresholded", 0.9, 0),

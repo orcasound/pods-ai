@@ -20,11 +20,14 @@ from multispecies_cetacean_inference_full_spectrogram import (
 def _probabilities() -> dict[str, np.ndarray]:
     """Return deterministic probabilities for aggregation tests."""
     return {
-        "trigger": np.asarray([[0.01, 0.99], [0.02, 0.98], [0.99, 0.01]]),
+        "trigger": np.asarray(
+            [[0.01, 0.99], [0.02, 0.98], [0.02, 0.98], [0.99, 0.01]]
+        ),
         "source": np.asarray(
             [
                 [0.01, 0.95, 0.03, 0.01],
                 [0.01, 0.94, 0.04, 0.01],
+                [0.01, 0.93, 0.05, 0.01],
                 [0.90, 0.03, 0.03, 0.04],
             ]
         ),
@@ -32,6 +35,7 @@ def _probabilities() -> dict[str, np.ndarray]:
             [
                 [0.01, 0.90, 0.02, 0.02, 0.05],
                 [0.01, 0.88, 0.02, 0.02, 0.07],
+                [0.01, 0.86, 0.02, 0.02, 0.09],
                 [0.80, 0.05, 0.05, 0.05, 0.05],
             ]
         ),
@@ -44,7 +48,7 @@ def test_aggregate_probabilities_emits_contract_labels():
 
     assert result["global_label"] == "resident"
     assert result["global_labels"] == ["resident"]
-    assert result["local_labels"] == ["resident", "resident", "other"]
+    assert result["local_labels"] == ["resident", "resident", "resident", "other"]
     assert set(result["class_aggregates"]) == {
         "other", "humpback", "resident", "transient"
     }
@@ -105,18 +109,18 @@ def test_default_aggregation_uses_dclde_validation_operating_point():
     """Use the tuned DCLDE validation operating point by default."""
     config = AggregationConfig()
 
-    assert config.trigger_threshold == 0.25
-    assert config.trigger_combination == "gate"
-    assert config.kw_source_threshold == 0.50
-    assert config.hw_source_threshold == 0.75
-    assert config.resident_ecotype_threshold == 0.00
-    assert config.transient_ecotype_threshold == 0.40
-    assert config.humpback_threshold == 0.40
-    assert config.resident_threshold == 0.02
-    assert config.transient_threshold == 0.10
-    assert config.top_k == 3
+    assert config.trigger_threshold == 0.20
+    assert config.trigger_combination == "product"
+    assert config.kw_source_threshold == 0.00
+    assert config.hw_source_threshold == 0.90
+    assert config.resident_ecotype_threshold == 0.25
+    assert config.transient_ecotype_threshold == 0.60
+    assert config.humpback_threshold == 0.10
+    assert config.resident_threshold == 0.70
+    assert config.transient_threshold == 0.50
+    assert config.top_k == 2
     assert config.humpback_min_windows == 1
-    assert config.resident_min_windows == 2
+    assert config.resident_min_windows == 3
     assert config.transient_min_windows == 1
     assert config.smoothing is False
 
@@ -139,7 +143,17 @@ def test_aggregation_returns_all_qualifying_classes_in_score_order():
         ),
     }
 
-    result = aggregate_probabilities(probabilities, AggregationConfig())
+    config = AggregationConfig(
+        trigger_combination="gate",
+        kw_source_threshold=0.50,
+        resident_ecotype_threshold=0.00,
+        transient_ecotype_threshold=0.40,
+        resident_threshold=0.02,
+        transient_threshold=0.10,
+        top_k=3,
+        resident_min_windows=2,
+    )
+    result = aggregate_probabilities(probabilities, config)
 
     assert result["global_label"] == "resident"
     assert result["global_labels"] == ["resident", "transient"]
@@ -168,7 +182,16 @@ def test_aggregation_breaks_score_ties_by_qualifying_window_count():
             ]
         ),
     }
-    config = AggregationConfig(resident_ecotype_threshold=0.3)
+    config = AggregationConfig(
+        trigger_combination="gate",
+        kw_source_threshold=0.50,
+        resident_ecotype_threshold=0.30,
+        transient_ecotype_threshold=0.40,
+        resident_threshold=0.02,
+        transient_threshold=0.10,
+        top_k=3,
+        resident_min_windows=2,
+    )
 
     result = aggregate_probabilities(probabilities, config)
 

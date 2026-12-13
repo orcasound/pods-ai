@@ -319,29 +319,29 @@ def test_custom_model_uses_category_membership_for_abiotic():
     assert is_correct_prediction("abiotic", "other", "orcahello", ["other"])
 
 
-def test_multispecies_model_uses_exact_category_membership():
-    """The multispecies backend is class-aware with collapsed background."""
+def test_mcd_model_uses_exact_category_membership():
+    """The public MCD model is class-aware with collapsed background."""
     from compare_models import is_correct_prediction
 
     assert is_correct_prediction(
-        "resident", "resident", "multispecies", ["resident"]
+        "resident", "resident", "mcd", ["resident"]
     )
     assert not is_correct_prediction(
-        "transient", "resident", "multispecies", ["resident"]
+        "transient", "resident", "mcd", ["resident"]
     )
     assert is_correct_prediction(
-        "vessel", "other", "multispecies", []
+        "vessel", "other", "mcd", []
     )
     assert is_correct_prediction(
-        "bird", "other", "multispecies", ["other"]
+        "bird", "other", "mcd", ["other"]
     )
     assert not is_correct_prediction(
-        "human", "humpback", "multispecies", ["humpback"]
+        "human", "humpback", "mcd", ["humpback"]
     )
 
 
-def test_evaluate_model_uses_backend_for_multispecies_scoring(tmp_path):
-    """Direct backend calls retain multispecies class-aware scoring."""
+def test_evaluate_model_uses_backend_for_mcd_scoring(tmp_path):
+    """Direct internal-backend calls retain MCD class-aware scoring."""
     from compare_models import evaluate_model
 
     wav_dir = tmp_path / "testing-wav"
@@ -393,8 +393,8 @@ def test_onnx_display_name_does_not_select_orcahello_binary_scoring(tmp_path):
     assert result.correct == 0
 
 
-def test_main_loads_multispecies_hugging_face_model(tmp_path):
-    """The dedicated multispecies CLI option selects the multi-head backend."""
+def test_main_loads_mcd_hugging_face_model(tmp_path):
+    """The dedicated MCD CLI option selects the internal multi-head backend."""
     from compare_models import ModelResult, main
 
     wav_dir = tmp_path / "testing-wav"
@@ -402,15 +402,15 @@ def test_main_loads_multispecies_hugging_face_model(tmp_path):
     args = [
         "compare_models.py",
         "--wav-dir", str(wav_dir),
-        "--models", "multispecies",
-        "--multispecies-model-path", "example/multispecies-v2",
-        "--multispecies-model-revision", "abc123",
+        "--models", "mcd",
+        "--mcd-model-path", "example/multispecies-v2",
+        "--mcd-model-revision", "abc123",
         "--max-samples", "1",
     ]
     model = type("Model", (), {"predict": lambda self, _: {}})()
     with patch.object(sys, "argv", args), \
          patch("compare_models.get_model_inference", return_value=model) as load_model, \
-         patch("compare_models.evaluate_model", return_value=ModelResult("multispecies")) as evaluate:
+         patch("compare_models.evaluate_model", return_value=ModelResult("mcd")) as evaluate:
         assert main() == 0
 
     load_model.assert_called_once_with(
@@ -420,10 +420,10 @@ def test_main_loads_multispecies_hugging_face_model(tmp_path):
         inference_path="compact-crop",
     )
     assert evaluate.call_args.kwargs["model_type"] == "multispecies_cetacean"
-    assert evaluate.call_args.kwargs["result_model_type"] == "multispecies"
+    assert evaluate.call_args.kwargs["result_model_type"] == "mcd"
 
 
-def test_main_can_select_reference_multispecies_inference(tmp_path):
+def test_main_can_select_reference_mcd_inference(tmp_path):
     """The deployment-oriented default can be replaced with exact inference."""
     from compare_models import ModelResult, main
 
@@ -432,22 +432,22 @@ def test_main_can_select_reference_multispecies_inference(tmp_path):
     args = [
         "compare_models.py",
         "--wav-dir", str(wav_dir),
-        "--models", "multispecies",
-        "--multispecies-model-path", "example/multispecies-v2",
-        "--multispecies-inference-path", "reference",
+        "--models", "mcd",
+        "--mcd-model-path", "example/multispecies-v2",
+        "--mcd-inference-path", "reference",
         "--max-samples", "1",
     ]
     model = type("Model", (), {"predict": lambda self, _: {}})()
     with patch.object(sys, "argv", args), \
          patch("compare_models.get_model_inference", return_value=model) as load_model, \
-         patch("compare_models.evaluate_model", return_value=ModelResult("multispecies")):
+         patch("compare_models.evaluate_model", return_value=ModelResult("mcd")):
         assert main() == 0
 
     assert load_model.call_args.kwargs["inference_path"] == "reference"
 
 
-def test_main_requires_multispecies_model_path(tmp_path, capsys):
-    """Selecting multispecies without a checkpoint is rejected before loading."""
+def test_main_requires_mcd_model_path(tmp_path, capsys):
+    """Selecting MCD without a checkpoint is rejected before loading."""
     from compare_models import main
 
     wav_dir = tmp_path / "testing-wav"
@@ -455,14 +455,14 @@ def test_main_requires_multispecies_model_path(tmp_path, capsys):
     args = [
         "compare_models.py",
         "--wav-dir", str(wav_dir),
-        "--models", "multispecies",
+        "--models", "mcd",
     ]
     with patch.object(sys, "argv", args), \
          patch("compare_models.get_model_inference") as load_model:
         assert main() == 1
 
     load_model.assert_not_called()
-    assert "--multispecies-model-path" in capsys.readouterr().err
+    assert "--mcd-model-path" in capsys.readouterr().err
 
 
 # ---------------------------------------------------------------------------
