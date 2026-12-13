@@ -997,6 +997,14 @@ def main() -> int:
                 "--mcd-model-revision requires mcd in --models "
                 "or --mcd-model-path"
             )
+        if (
+            args.mcd_aggregation_config is not None
+            and "mcd" not in models
+        ):
+            raise ValueError(
+                "--mcd-aggregation-config requires mcd in --models "
+                "or --mcd-model-path"
+            )
         parsed_models = [parse_model_spec(model) for model in models]
 
         # Handle variants of orcahello given different aggregation strategies.

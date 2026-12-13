@@ -319,7 +319,11 @@ def run_inference(wav_path: str, model_type: str = "podsai",
                 else:
                     model_revision = LATEST_PODSAI_MODEL_REVISION
 
-        if model_type == "multispecies_cetacean" and model_path is None:
+        if (
+            model_type == "multispecies_cetacean"
+            and model_path is None
+            and inference_model is None
+        ):
             raise ValueError(
                 "model_path is required for multispecies_cetacean inference"
             )

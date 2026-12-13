@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from dataclasses import dataclass, fields
 from numbers import Integral, Real
 from pathlib import Path
@@ -104,7 +105,12 @@ class AggregationConfig:
     @classmethod
     def from_mapping(cls, values: Optional[Mapping[str, Any]]) -> "AggregationConfig":
         """Build and validate a configuration from optional override values."""
-        source = values or {}
+        if values is None:
+            source: Mapping[str, Any] = {}
+        elif not isinstance(values, Mapping):
+            raise ValueError("aggregation configuration must be a mapping")
+        else:
+            source = values
         known_fields = {item.name for item in fields(cls)}
         unknown_fields = sorted(set(source) - known_fields)
         if unknown_fields:
@@ -202,10 +208,16 @@ def _read_state_dict(path: Path) -> dict[str, torch.Tensor]:
 
         state: Any = load_file(str(path), device="cpu")
     else:
-        try:
-            state = torch.load(path, map_location="cpu", weights_only=True)
-        except TypeError:  # pragma: no cover - older PyTorch
-            state = torch.load(path, map_location="cpu")
+        version_match = re.match(r"^(\d+)\.(\d+)", torch.__version__)
+        if (
+            version_match is None
+            or tuple(map(int, version_match.groups())) < (2, 6)
+        ):
+            raise RuntimeError(
+                "Loading pytorch_model.bin safely requires PyTorch 2.6 or "
+                "newer. Upgrade PyTorch or provide model.safetensors."
+            )
+        state = torch.load(path, map_location="cpu", weights_only=True)
     if isinstance(state, dict) and "state_dict" in state:
         state = state["state_dict"]
     if not isinstance(state, dict):
@@ -248,7 +260,13 @@ def _materialize_model(model_path: str, revision: Optional[str]) -> Path:
     local = Path(model_path).expanduser()
     if local.is_dir():
         return local.resolve()
-    return Path(snapshot_download(repo_id=model_path, revision=revision)).resolve()
+    try:
+        snapshot = snapshot_download(repo_id=model_path, revision=revision)
+    except Exception as exc:
+        raise RuntimeError(
+            f"Unable to download MCD checkpoint {model_path!r}: {exc}"
+        ) from exc
+    return Path(snapshot).resolve()
 
 
 def _load_metadata(directory: Path) -> dict[str, Any]:
@@ -363,6 +381,7 @@ def aggregate_probabilities(
 ) -> dict[str, Any]:
     """Apply threshold-first local decisions and top-k clip aggregation."""
     scores, gates = score_windows(probabilities, config)
+    whale_likelihoods = probabilities["trigger"][:, TRIGGER_LABELS["known_whale"]]
     thresholds = {
         "humpback": config.humpback_threshold,
         "resident": config.resident_threshold,
@@ -383,11 +402,11 @@ def aggregate_probabilities(
             and float(scores[label][index]) >= thresholds[label]
         }
         if surviving:
-            label, confidence = max(surviving.items(), key=lambda item: item[1])
+            label = max(surviving.items(), key=lambda item: item[1])[0]
         else:
-            label, confidence = "other", 0.0
+            label = "other"
         local_labels.append(label)
-        local_confidences.append(confidence)
+        local_confidences.append(float(whale_likelihoods[index]))
 
     candidates: dict[str, tuple[float, int]] = {}
     class_aggregates: dict[str, float] = {}
@@ -488,6 +507,8 @@ class MultispeciesCetaceanInference(ModelInference):
         """Read the first audio channel and resample it to 16 kHz."""
         audio, sample_rate = sf.read(path, dtype="float32", always_2d=True)
         audio = np.asarray(audio[:, 0], dtype=np.float32)
+        if audio.size == 0:
+            raise ValueError(f"Audio file contains no decoded frames: {path}")
         if sample_rate != SAMPLE_RATE:
             divisor = math.gcd(int(sample_rate), SAMPLE_RATE)
             audio = resample_poly(
