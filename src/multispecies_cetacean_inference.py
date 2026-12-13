@@ -14,7 +14,7 @@ from __future__ import annotations
 import json
 import math
 from dataclasses import dataclass, fields
-from numbers import Integral
+from numbers import Integral, Real
 from pathlib import Path
 from typing import Any, Mapping, Optional
 
@@ -103,6 +103,7 @@ class AggregationConfig:
 
     @classmethod
     def from_mapping(cls, values: Optional[Mapping[str, Any]]) -> "AggregationConfig":
+        """Build and validate a configuration from optional override values."""
         source = values or {}
         known_fields = {item.name for item in fields(cls)}
         unknown_fields = sorted(set(source) - known_fields)
@@ -122,14 +123,22 @@ class AggregationConfig:
         return result
 
     def validate(self) -> None:
+        """Validate thresholds, modes, and minimum-window settings."""
         for item in fields(self):
             value = getattr(self, item.name)
-            if item.name.endswith("threshold") and not 0 <= float(value) <= 1:
-                raise ValueError(f"{item.name} must be between zero and one")
+            if item.name.endswith("threshold"):
+                if isinstance(value, bool) or not isinstance(value, Real):
+                    raise ValueError(f"{item.name} must be a number")
+                if not 0 <= value <= 1:
+                    raise ValueError(
+                        f"{item.name} must be between zero and one"
+                    )
         if self.trigger_combination not in {"gate", "product"}:
             raise ValueError("trigger_combination must be gate or product")
         if self.ecotype_mode not in {"srkw_tkw_conditional", "raw"}:
             raise ValueError("ecotype_mode must be srkw_tkw_conditional or raw")
+        if type(self.smoothing) is not bool:
+            raise ValueError("smoothing must be a Boolean")
         for name in (
             "top_k",
             "humpback_min_windows",
@@ -149,6 +158,7 @@ class MultispeciesCetaceanModel(nn.Module):
     """AST backbone with trigger, source, and killer-whale ecotype heads."""
 
     def __init__(self, base_model: nn.Module) -> None:
+        """Attach the three deployment heads to a configured AST backbone."""
         super().__init__()
         self.config = base_model.config
         self.ast = base_model.audio_spectrogram_transformer
@@ -158,6 +168,7 @@ class MultispeciesCetaceanModel(nn.Module):
         self.ecotype_classifier = nn.Linear(hidden_size, len(ECOTYPE_LABELS))
 
     def forward(self, input_values: torch.Tensor) -> tuple[torch.Tensor, ...]:
+        """Return trigger, source, and ecotype logits for an input batch."""
         sequence = self.ast(
             input_values=input_values, return_dict=True
         ).last_hidden_state
@@ -185,6 +196,7 @@ LEGACY_AST_KEY_REPLACEMENTS = (
 
 
 def _read_state_dict(path: Path) -> dict[str, torch.Tensor]:
+    """Load a supported checkpoint file into a plain state dictionary."""
     if path.suffix == ".safetensors":
         from safetensors.torch import load_file
 
@@ -206,6 +218,7 @@ def _read_state_dict(path: Path) -> dict[str, torch.Tensor]:
 def _remap_legacy_keys(
     state: Mapping[str, torch.Tensor], expected: set[str]
 ) -> dict[str, torch.Tensor]:
+    """Map legacy Transformers AST parameter names to current names."""
     result: dict[str, torch.Tensor] = {}
     for original, value in state.items():
         output = original
@@ -231,6 +244,7 @@ def _remap_legacy_keys(
 
 
 def _materialize_model(model_path: str, revision: Optional[str]) -> Path:
+    """Resolve a local checkpoint or download a pinned Hub snapshot."""
     local = Path(model_path).expanduser()
     if local.is_dir():
         return local.resolve()
@@ -238,6 +252,7 @@ def _materialize_model(model_path: str, revision: Optional[str]) -> Path:
 
 
 def _load_metadata(directory: Path) -> dict[str, Any]:
+    """Load and validate multispecies checkpoint metadata."""
     path = directory / "multispecies_cetacean_config.json"
     if not path.is_file():
         raise FileNotFoundError(
@@ -260,6 +275,7 @@ def _load_metadata(directory: Path) -> dict[str, Any]:
 def _load_checkpoint(
     directory: Path,
 ) -> tuple[MultispeciesCetaceanModel, Any, dict[str, Any]]:
+    """Load deployment weights, feature extraction, and checkpoint metadata."""
     metadata = _load_metadata(directory)
     try:
         architecture = AutoConfig.from_pretrained(directory, local_files_only=True)
@@ -295,6 +311,7 @@ def _load_checkpoint(
 
 
 def _smooth(values: np.ndarray) -> np.ndarray:
+    """Apply the optional adjacent-window smoothing operation."""
     if len(values) < 3:
         return values.copy()
     result = values.copy()
@@ -419,6 +436,7 @@ class MultispeciesCetaceanInference(ModelInference):
         inference_batch_size: int = 8,
         aggregation_config: Optional[Mapping[str, Any]] = None,
     ) -> None:
+        """Load a checkpoint and configure deterministic deployment inference."""
         super().__init__(model_path)
         self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
         self.inference_batch_size = int(inference_batch_size)
@@ -467,6 +485,7 @@ class MultispeciesCetaceanInference(ModelInference):
 
     @staticmethod
     def _read_audio(path: str) -> np.ndarray:
+        """Read the first audio channel and resample it to 16 kHz."""
         audio, sample_rate = sf.read(path, dtype="float32", always_2d=True)
         audio = np.asarray(audio[:, 0], dtype=np.float32)
         if sample_rate != SAMPLE_RATE:
@@ -479,6 +498,7 @@ class MultispeciesCetaceanInference(ModelInference):
     def _windows(
         self, audio: np.ndarray, segment_duration: float, hop_duration: float
     ) -> list[np.ndarray]:
+        """Create and deterministically preprocess overlapping audio windows."""
         segment_samples = int(round(segment_duration * SAMPLE_RATE))
         hop_samples = int(round(hop_duration * SAMPLE_RATE))
         if min(segment_samples, hop_samples) < 1:
@@ -527,6 +547,7 @@ class MultispeciesCetaceanInference(ModelInference):
         segment_duration: int = 3,
         hop_duration: int = 2,
     ) -> dict[str, Any]:
+        """Predict local windows and aggregate them into clip-level labels."""
         windows = self._windows(
             self._read_audio(wav_file_path),
             float(segment_duration),

@@ -523,9 +523,10 @@ def evaluate_model(
         wav_dir: Root directory containing testing WAV files.
         model_revision: Git commit hash to pin the HuggingFace Hub model revision.
                         Only used when model_path is a Hub model ID (not a local path).
-        result_model_type: Optional public comparison-model name used for
-                           scoring and stored in ``ModelResult.model_type``.
-                           If omitted, ``model_type`` is used.
+        result_model_type: Optional public comparison-model name stored in
+                           ``ModelResult.model_type``. If omitted,
+                           ``model_type`` is used. Scoring is always selected
+                           from the inference backend in ``model_type``.
         inference_model: Optional preloaded model inference instance to reuse.
         model_variant: Optional model configuration to overwrite the default.
 
@@ -534,6 +535,9 @@ def evaluate_model(
         plus timing information for predict() calls.
     """
     comparison_model_type = result_model_type or model_type
+    scoring_model_type = (
+        "multispecies" if model_type == "multispecies_cetacean" else model_type
+    )
     result = ModelResult(
         model_type=comparison_model_type,
         variant=model_variant,
@@ -568,7 +572,7 @@ def evaluate_model(
         if is_correct_prediction(
             category,
             predicted_label,
-            comparison_model_type,
+            scoring_model_type,
             predicted_labels,
         ):
             result.correct += 1
