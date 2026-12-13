@@ -8,6 +8,9 @@ import torch
 
 from multispecies_cetacean_inference import (
     AggregationConfig,
+    MultispeciesCetaceanInference,
+    _materialize_model,
+    _read_state_dict,
     aggregate_probabilities,
 )
 from multispecies_cetacean_inference_full_spectrogram import (
@@ -82,6 +85,13 @@ def test_aggregation_config_rejects_unknown_keys():
         match=r"unknown aggregation configuration key\(s\): 'trigger_threshhold'",
     ):
         AggregationConfig.from_mapping({"trigger_threshhold": 0.9})
+
+
+@pytest.mark.parametrize("invalid_value", [[], ["trigger_threshold"], "invalid"])
+def test_aggregation_config_rejects_non_mapping_values(invalid_value):
+    """Reject malformed checkpoint metadata instead of selecting defaults."""
+    with pytest.raises(ValueError, match="must be a mapping"):
+        AggregationConfig.from_mapping(invalid_value)
 
 
 @pytest.mark.parametrize(
@@ -199,6 +209,54 @@ def test_aggregation_breaks_score_ties_by_qualifying_window_count():
     assert result["class_aggregates"]["transient"] == pytest.approx(0.5)
     assert result["global_label"] == "transient"
     assert result["global_labels"] == ["transient", "resident"]
+
+
+def test_rejected_species_keeps_trigger_whale_likelihood():
+    """Report trigger confidence independently of the thresholded class label."""
+    probabilities = {
+        "trigger": np.asarray([[0.10, 0.90]]),
+        "source": np.asarray([[0.90, 0.04, 0.03, 0.03]]),
+        "ecotype": np.asarray([[0.20, 0.20, 0.20, 0.20, 0.20]]),
+    }
+
+    result = aggregate_probabilities(probabilities, AggregationConfig())
+
+    assert result["local_labels"] == ["other"]
+    assert result["local_confidences"] == pytest.approx([0.90])
+
+
+def test_bin_checkpoint_requires_safe_torch_version(tmp_path, monkeypatch):
+    """Never fall back to unrestricted pickle loading for binary weights."""
+    checkpoint = tmp_path / "pytorch_model.bin"
+    checkpoint.write_bytes(b"not loaded")
+    monkeypatch.setattr(torch, "__version__", "2.5.1")
+
+    with pytest.raises(RuntimeError, match="PyTorch 2.6"):
+        _read_state_dict(checkpoint)
+
+
+def test_materialize_model_translates_hub_errors(monkeypatch):
+    """Expose Hub failures through the inference loader's error contract."""
+    def fail_download(**_kwargs):
+        raise LookupError("repository not found")
+
+    monkeypatch.setattr(
+        "multispecies_cetacean_inference.snapshot_download", fail_download
+    )
+
+    with pytest.raises(RuntimeError, match="Unable to download MCD checkpoint"):
+        _materialize_model("missing/repository", revision=None)
+
+
+def test_read_audio_rejects_header_only_wav(tmp_path):
+    """Do not pad and classify a WAV that contains no decoded audio frames."""
+    path = tmp_path / "empty.wav"
+    import soundfile as sf
+
+    sf.write(path, np.empty(0, dtype=np.float32), 16_000)
+
+    with pytest.raises(ValueError, match="no decoded frames"):
+        MultispeciesCetaceanInference._read_audio(str(path))
 
 
 def test_full_spectrogram_pads_short_audio_to_one_segment_before_fbank():

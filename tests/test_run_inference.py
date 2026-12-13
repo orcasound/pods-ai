@@ -1504,6 +1504,31 @@ def test_cli_maps_public_mcd_name_to_internal_backend(tmp_path):
     assert infer.call_args.kwargs["model_path"] == "example/mcd"
 
 
+def test_run_inference_accepts_preloaded_mcd_without_model_path(tmp_path):
+    """A supplied MCD inference object does not also require a checkpoint path."""
+    from run_inference import run_inference
+
+    model = MagicMock()
+    model.predict.return_value = {
+        "local_predictions": ["other"],
+        "local_confidences": [0.9],
+        "global_prediction_label": "other",
+        "global_prediction_labels": [],
+        "global_confidence": 0.9,
+        "hop_duration": 2.0,
+        "segment_duration": 3.0,
+    }
+
+    result = run_inference(
+        str(tmp_path / "clip.wav"),
+        model_type="multispecies_cetacean",
+        inference_model=model,
+    )
+
+    model.predict.assert_called_once()
+    assert result["global_prediction_label"] == "other"
+
+
 @pytest.mark.parametrize("strategy,segment_threshold,expected_count", [
     ("default", 0.9, 0),
     ("mean_thresholded", 0.9, 0),

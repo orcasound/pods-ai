@@ -465,6 +465,27 @@ def test_main_requires_mcd_model_path(tmp_path, capsys):
     assert "--mcd-model-path" in capsys.readouterr().err
 
 
+def test_main_rejects_mcd_config_when_mcd_not_selected(tmp_path, capsys):
+    """Do not silently ignore an MCD aggregation configuration."""
+    from compare_models import main
+
+    wav_dir = tmp_path / "testing-wav"
+    _make_wav(wav_dir, "resident")
+    args = [
+        "compare_models.py",
+        "--wav-dir", str(wav_dir),
+        "--models", "podsai",
+        "--mcd-aggregation-config", str(tmp_path / "missing.json"),
+    ]
+
+    with patch.object(sys, "argv", args), \
+         patch("compare_models.get_model_inference") as load_model:
+        assert main() == 1
+
+    load_model.assert_not_called()
+    assert "--mcd-aggregation-config requires mcd" in capsys.readouterr().err
+
+
 # ---------------------------------------------------------------------------
 # Tests for load_test_samples()
 # ---------------------------------------------------------------------------
