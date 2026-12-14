@@ -24,7 +24,7 @@ python src/compare_models.py [options]
 | `--models MODEL_LIST` | Comma-separated built-in names. Include `custom` to evaluate the custom PODS-AI model. Default: `orcahello,oldpodsai,podsai`. |
 | `--custom-model-path PATH_OR_HF_ID` | Local custom model file/directory, PODS-AI-compatible ONNX file, or Hugging Face repository ID. Required when `custom` is in `--models`; supplying it without `custom` adds `custom` automatically. |
 | `--custom-model-revision REVISION` | Optional revision for a custom Hugging Face model. Ignored for local paths. |
-| `--mcd-model-path PATH_OR_HF_ID` | Standalone MCD checkpoint directory or Hugging Face repository ID. Required when `mcd` is selected. |
+| `--mcd-model-path PATH_OR_HF_ID` | Standalone MCD checkpoint directory or Hugging Face repository ID. When `mcd` is selected, the default is `aibatchelor22/mcd-v2`. Supplying this option without `mcd` in `--models` adds it automatically. |
 | `--mcd-model-revision REVISION` | Optional revision for an MCD Hugging Face model. Ignored for local directories. |
 | `--mcd-inference-path {compact-crop,reference}` | MCD feature-extraction implementation. Default: `compact-crop`. |
 | `--mcd-aggregation-config JSON_PATH` | Optional JSON file that overrides the built-in MCD aggregation operating point. |
@@ -202,15 +202,17 @@ not printed by the CLI.
 
 ## MCD models
 
-The `mcd` model name loads the Multispecies Cetacean Detector through its
+The `mcd` model name loads the Multispecies Cetacean Detector V2 through its
 internal `multispecies_cetacean` trigger/source/ecotype backend. The internal
 backend name is not a CLI model name. For example:
 
 ```text
 python src/compare_models.py \
-  --models podsai,mcd \
-  --mcd-model-path aibatchelor22/multi_species_v2_epoch_9_pca_mix_and_filter_aug
+  --models podsai,mcd
 ```
+
+This uses the stable `aibatchelor22/mcd-v2` checkpoint by default. Use
+`--mcd-model-path` to evaluate a different local or Hugging Face checkpoint.
 
 The checkpoint must contain `config.json`, `preprocessor_config.json`, model
 weights, and `multispecies_cetacean_config.json`. Deterministic preprocessing
