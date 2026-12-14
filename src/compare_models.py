@@ -59,6 +59,7 @@ SUMMARY_LABELS = [
 ]
 MATRIX_CELL_PADDING = 2
 PODSAI_MODEL_ID = "davethaler/whale-call-detector"
+DEFAULT_MCD_MODEL_ID = "aibatchelor22/mcd-v2"
 
 # Maps user-facing model names to inference backends. oldpodsai reuses podsai
 # inference with a different pinned model revision.
@@ -844,7 +845,8 @@ def main() -> int:
         metavar="PATH_OR_HF_ID",
         help=(
             "Standalone MCD checkpoint directory or Hugging Face repository ID. "
-            "Required when mcd is in --models."
+            f"Defaults to {DEFAULT_MCD_MODEL_ID} when mcd is in --models; "
+            "providing this option automatically adds mcd to --models."
         ),
     )
     parser.add_argument(
@@ -1061,9 +1063,7 @@ def main() -> int:
                 "custom is listed in --models but --custom-model-path was not provided"
             )
         if "mcd" in seen_models and args.mcd_model_path is None:
-            raise ValueError(
-                "mcd is listed in --models but --mcd-model-path was not provided"
-            )
+            args.mcd_model_path = DEFAULT_MCD_MODEL_ID
         custom_path = None
         custom_path_is_local = False
         if args.custom_model_path is not None:
