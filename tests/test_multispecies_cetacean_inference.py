@@ -284,10 +284,10 @@ def test_full_spectrogram_offsets_use_absolute_waveform_positions():
     assert starts[-1] != 7 * round(sample_hop / frame_shift_samples)
 
 
-def test_full_spectrogram_matches_ast_fbank_settings_and_window_centering(
+def test_full_spectrogram_matches_ast_fbank_settings_and_retains_values(
     monkeypatch,
 ):
-    """Match AST fbank settings and center each extracted feature window."""
+    """Match AST fbank settings without centering extracted feature windows."""
     import torchaudio
 
     fbank_calls = []
@@ -329,5 +329,6 @@ def test_full_spectrogram_matches_ast_fbank_settings_and_window_centering(
     assert all(call["htk_compat"] is True for call in fbank_calls)
     assert all(call["use_energy"] is False for call in fbank_calls)
     assert input_values.shape == (1, 500, 2)
-    assert input_values[0, :300].mean().item() == pytest.approx(0.0)
+    expected = torch.arange(600, dtype=torch.float32).reshape(300, 2)
+    torch.testing.assert_close(input_values[0, :300], expected)
     assert torch.count_nonzero(input_values[0, 300:]).item() == 0
