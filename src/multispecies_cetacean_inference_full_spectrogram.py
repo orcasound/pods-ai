@@ -310,10 +310,10 @@ class FullSpectrogramMultispeciesCetaceanInference(
                 index * hop_samples, frame_shift_samples
             )
             window = full_fbank[start : start + segment_frames, :]
-            # ASTFeatureExtractor centers each utterance's fbank before
-            # padding. Do the same for every sliced waveform window so the
-            # optimized frontend preserves the reference feature scale.
-            window = window - window.mean()
+            # Retain the Kaldi fbank values produced for the source audio.
+            # ASTFeatureExtractor pads or truncates these values and then, when
+            # configured, applies its fixed mean and standard-deviation
+            # normalization; it does not center each window independently.
             if window.shape[0] < target_frames:
                 window = torch.nn.functional.pad(
                     window, (0, 0, 0, target_frames - window.shape[0])
