@@ -179,10 +179,12 @@ The active scripts in `src` include:
 ```mermaid
 flowchart TD;
     podsaiModel[(HuggingFace davethaler/whale-call-detector)];
+    mcdModel[(HuggingFace aibatchelor22/multi_species_v2_epoch_9_pca_mix_and_filter_aug)];
     orcaHelloModel[(HuggingFace orcasound/orcahello-srkw-detector-v1)];
     trainingSamples@{ shape: doc, label: "training_3s_samples.csv" };
     testingSamples@{ shape: doc, label: "testing_60s_samples.csv" };
     dcldeSamples@{ shape: doc, label: "dclde_60s_samples.csv" };
+    dcldeTestSamples@{ shape: doc, label: "dclde_test_60s_samples.csv" };
     signalsHumpback@{ shape: doc, label: "signals-humpback" };
     wav@{ shape: docs, label: "wav/*" };
     testingWav@{ shape: docs, label: "testing-wav/*" };
@@ -205,11 +207,13 @@ flowchart TD;
     trainingSamples-->downloadWavs-->wav;
     signalsHumpback-->processHumpbackWavs-->wav;
     dcldeSamples-->downloadWavs;
+    dcldeTestSamples-->downloadWavs-->testingWav;
     testingSamples-->downloadWavs-->testingWav;
 
     wav-->trainPodsaiModel-->podsaiModel;
 
     podsaiModel-->compareModels;
+    mcdModel-->compareModels;
     testingSamples-->compareModels;
     testingWav-->compareModels;
     orcaHelloModel-->compareModels;
