@@ -1515,6 +1515,12 @@ def test_run_inference_accepts_preloaded_mcd_without_model_path(tmp_path):
         "global_prediction_label": "other",
         "global_prediction_labels": [],
         "global_confidence": 0.9,
+        "per_class_probabilities": {
+            "other": 0.9,
+            "humpback": 0.0,
+            "resident": 0.0,
+            "transient": 0.0,
+        },
         "hop_duration": 2.0,
         "segment_duration": 3.0,
     }
