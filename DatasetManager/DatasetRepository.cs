@@ -462,6 +462,19 @@ namespace DatasetManager
         /// <param name="trainingSample">The training sample to accept.</param>
         public void AcceptTrainingSample(SampleRecord trainingSample)
         {
+            // Verify there are no overlapping samples from testing samples.
+            var overlaps = FindOverlapsIn(
+                TestingSamples,
+                samplesSeconds: 60,
+                sample: trainingSample,
+                sampleSeconds: 3);
+            if (overlaps.Any())
+            {
+                string overlapInfo = string.Join(Environment.NewLine, overlaps.Select(o => $"Node: {o.NodeName}, Start: {o.StartTimestampUtc}, Category: {o.Category}"));
+                MessageBox.Show($"Cannot accept training sample because it overlaps with the following testing samples:\n{overlapInfo}", "Overlap Detected", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
             int index = 0;
             while (index < TrainingSamples.Count && CompareSamples(TrainingSamples[index], trainingSample) < 0)
             {
@@ -469,17 +482,6 @@ namespace DatasetManager
             }
             TrainingSamples.Insert(index, trainingSample);
             ProposedTrainingSamples.Remove(trainingSample);
-
-            // Remove any overlapping samples from testing samples.
-            var overlaps = FindOverlapsIn(
-                TestingSamples,
-                samplesSeconds: 60,
-                sample: trainingSample,
-                sampleSeconds: 3);
-            foreach (var overlap in overlaps)
-            {
-                TestingSamples.Remove(overlap);
-            }
 
             // Refresh stats so UI shows updated counts after accepting a sample
             PopulateStats(TrainingSamples, TestingSamples, _trainingWavs, _testingWavs);
