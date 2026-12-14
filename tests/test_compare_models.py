@@ -340,8 +340,8 @@ def test_mcd_model_uses_exact_category_membership():
     )
 
 
-def test_evaluate_model_uses_backend_for_mcd_scoring(tmp_path):
-    """Direct internal-backend calls retain MCD class-aware scoring."""
+def test_evaluate_model_uses_mcd_scoring(tmp_path):
+    """The canonical MCD identifier selects class-aware scoring."""
     from compare_models import evaluate_model
 
     wav_dir = tmp_path / "testing-wav"
@@ -355,15 +355,15 @@ def test_evaluate_model_uses_backend_for_mcd_scoring(tmp_path):
         "compare_models.run_inference", return_value=prediction
     ) as run_model:
         result = evaluate_model(
-            "multispecies_cetacean",
+            "mcd",
             None,
             wav_files,
             wav_dir,
         )
 
     run_model.assert_called_once()
-    assert run_model.call_args.kwargs["model_type"] == "multispecies_cetacean"
-    assert result.model_type == "multispecies_cetacean"
+    assert run_model.call_args.kwargs["model_type"] == "mcd"
+    assert result.model_type == "mcd"
     assert result.evaluated == 1
     assert result.correct == 0
 
@@ -394,7 +394,7 @@ def test_onnx_display_name_does_not_select_orcahello_binary_scoring(tmp_path):
 
 
 def test_main_loads_mcd_hugging_face_model(tmp_path):
-    """The dedicated MCD CLI option selects the internal multi-head backend."""
+    """The dedicated MCD CLI option selects the MCD backend."""
     from compare_models import ModelResult, main
 
     wav_dir = tmp_path / "testing-wav"
@@ -403,7 +403,7 @@ def test_main_loads_mcd_hugging_face_model(tmp_path):
         "compare_models.py",
         "--wav-dir", str(wav_dir),
         "--models", "mcd",
-        "--mcd-model-path", "example/multispecies-v2",
+        "--mcd-model-path", "example/mcd",
         "--mcd-model-revision", "abc123",
         "--max-samples", "1",
     ]
@@ -414,12 +414,12 @@ def test_main_loads_mcd_hugging_face_model(tmp_path):
         assert main() == 0
 
     load_model.assert_called_once_with(
-        model_type="multispecies_cetacean",
-        model_path="example/multispecies-v2",
+        model_type="mcd",
+        model_path="example/mcd",
         model_revision="abc123",
         inference_path="compact-crop",
     )
-    assert evaluate.call_args.kwargs["model_type"] == "multispecies_cetacean"
+    assert evaluate.call_args.kwargs["model_type"] == "mcd"
     assert evaluate.call_args.kwargs["result_model_type"] == "mcd"
 
 
@@ -433,7 +433,7 @@ def test_main_can_select_reference_mcd_inference(tmp_path):
         "compare_models.py",
         "--wav-dir", str(wav_dir),
         "--models", "mcd",
-        "--mcd-model-path", "example/multispecies-v2",
+        "--mcd-model-path", "example/mcd",
         "--mcd-inference-path", "reference",
         "--max-samples", "1",
     ]

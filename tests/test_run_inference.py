@@ -1480,8 +1480,8 @@ def test_cli_forwards_split_threshold_options(tmp_path):
         Path(wav_path).unlink(missing_ok=True)
 
 
-def test_cli_maps_public_mcd_name_to_internal_backend(tmp_path):
-    """Expose MCD publicly while dispatching through the internal backend name."""
+def test_cli_uses_canonical_mcd_model_type(tmp_path):
+    """Use the canonical MCD identifier from CLI parsing through dispatch."""
     from run_inference import main
 
     wav_path = tmp_path / "clip.wav"
@@ -1500,7 +1500,7 @@ def test_cli_maps_public_mcd_name_to_internal_backend(tmp_path):
     ) as infer, patch("run_inference.print_results"):
         assert main() == 0
 
-    assert infer.call_args.kwargs["model_type"] == "multispecies_cetacean"
+    assert infer.call_args.kwargs["model_type"] == "mcd"
     assert infer.call_args.kwargs["model_path"] == "example/mcd"
 
 
@@ -1527,7 +1527,7 @@ def test_run_inference_accepts_preloaded_mcd_without_model_path(tmp_path):
 
     result = run_inference(
         str(tmp_path / "clip.wav"),
-        model_type="multispecies_cetacean",
+        model_type="mcd",
         inference_model=model,
     )
 
