@@ -7,7 +7,7 @@ from pathlib import Path
 
 PLACEHOLDER = "<!-- MODEL_COMPARISON -->"
 SUMMARY_TITLE = "Model Comparison Summary"
-COMPARISON_MODELS = ("orcahello", "oldpodsai", "podsai")
+COMPARISON_MODELS = ("orcahello", "oldpodsai", "podsai",)
 OPTIONAL_COMPARISON_MODELS = ("mcd",)
 
 
