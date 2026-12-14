@@ -446,9 +446,9 @@ def test_main_can_select_reference_mcd_inference(tmp_path):
     assert load_model.call_args.kwargs["inference_path"] == "reference"
 
 
-def test_main_requires_mcd_model_path(tmp_path, capsys):
-    """Selecting MCD without a checkpoint is rejected before loading."""
-    from compare_models import main
+def test_main_uses_default_mcd_model_path(tmp_path):
+    """Selecting MCD without an override loads the stable default checkpoint."""
+    from compare_models import DEFAULT_MCD_MODEL_ID, ModelResult, main
 
     wav_dir = tmp_path / "testing-wav"
     _make_wav(wav_dir, "resident")
@@ -457,12 +457,13 @@ def test_main_requires_mcd_model_path(tmp_path, capsys):
         "--wav-dir", str(wav_dir),
         "--models", "mcd",
     ]
+    model = type("Model", (), {"predict": lambda self, _: {}})()
     with patch.object(sys, "argv", args), \
-         patch("compare_models.get_model_inference") as load_model:
-        assert main() == 1
+         patch("compare_models.get_model_inference", return_value=model) as load_model, \
+         patch("compare_models.evaluate_model", return_value=ModelResult("mcd")):
+        assert main() == 0
 
-    load_model.assert_not_called()
-    assert "--mcd-model-path" in capsys.readouterr().err
+    assert load_model.call_args.kwargs["model_path"] == DEFAULT_MCD_MODEL_ID
 
 
 def test_main_rejects_mcd_config_when_mcd_not_selected(tmp_path, capsys):
