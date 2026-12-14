@@ -256,7 +256,7 @@ class DummyModelInference(ModelInference):
 
 def get_model_inference(model_path: Optional[str] = None, model_type: str = "podsai",
                         **kwargs) -> ModelInference:
-    """Create a model inference instance for PODS-AI, multispecies, OrcaHello, or tests."""
+    """Create a model inference instance for PODS-AI, MCD, OrcaHello, or tests."""
     if model_type == "dummy":
         return DummyModelInference(model_path)
     elif model_type == "podsai":
@@ -302,15 +302,15 @@ def get_model_inference(model_path: Optional[str] = None, model_type: str = "pod
         from podsai_inference import get_podsai_inference
 
         return get_podsai_inference(model_path, **kwargs)
-    elif model_type == "multispecies_cetacean":
+    elif model_type == "mcd":
         if model_path is None:
             raise ValueError(
-                "model_path is required for multispecies_cetacean model type. "
+                "model_path is required for mcd model type. "
                 "Provide a standalone local checkpoint directory or Hugging Face model ID."
             )
         if isinstance(model_path, str) and model_path.lower().endswith(".onnx"):
             raise ValueError(
-                "ONNX inference is not supported for multispecies_cetacean "
+                "ONNX inference is not supported for mcd "
                 "models; use a checkpoint directory or Hugging Face repository ID"
             )
         inference_path = kwargs.pop("inference_path", "reference")
@@ -324,7 +324,7 @@ def get_model_inference(model_path: Optional[str] = None, model_type: str = "pod
             )
         if inference_path != "reference":
             raise ValueError(
-                "multispecies inference_path must be 'compact-crop' or 'reference'"
+                "mcd inference_path must be 'compact-crop' or 'reference'"
             )
         from multispecies_cetacean_inference import (
             get_multispecies_cetacean_inference,
@@ -350,6 +350,6 @@ def get_model_inference(model_path: Optional[str] = None, model_type: str = "pod
     raise ValueError(
         f"Unknown model type: {model_type}. "
         "Supported types: 'dummy' (for testing), 'podsai' (for PODS-AI audio-classification models), "
-        "'multispecies_cetacean' (for the multispecies V2 detector), and "
+        "'mcd' (for the Multispecies Cetacean Detector V2), and "
         "'orcahello' (for OrcaHello SRKW detector)."
     )

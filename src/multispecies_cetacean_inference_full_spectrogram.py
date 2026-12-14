@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (c) PODS-AI contributors
 # SPDX-License-Identifier: MIT
-"""Fast full-spectrogram inference for multispecies-cetacean V2.
+"""Fast full-spectrogram inference for MCD V2.
 
 The reference backend computes one AST feature representation per overlapping
 three-second waveform window. This backend applies deterministic waveform
@@ -402,5 +402,5 @@ class FullSpectrogramMultispeciesCetaceanInference(
 def get_full_spectrogram_multispecies_cetacean_inference(
     model_path: str, **kwargs: Any
 ) -> FullSpectrogramMultispeciesCetaceanInference:
-    """Construct the compact-crop multispecies V2 inference backend."""
+    """Construct the compact-crop MCD V2 inference backend."""
     return FullSpectrogramMultispeciesCetaceanInference(model_path, **kwargs)

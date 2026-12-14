@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (c) PODS-AI contributors
 # SPDX-License-Identifier: MIT
-"""Inference backend for the multispecies-cetacean V2 AST model.
+"""Inference backend for the MCD V2 AST model.
 
 The checkpoint contains a shared AST backbone and three heads: a known-whale
 trigger, a source/species classifier, and a killer-whale ecotype classifier.
@@ -270,11 +270,11 @@ def _materialize_model(model_path: str, revision: Optional[str]) -> Path:
 
 
 def _load_metadata(directory: Path) -> dict[str, Any]:
-    """Load and validate multispecies checkpoint metadata."""
+    """Load and validate MCD checkpoint metadata."""
     path = directory / "multispecies_cetacean_config.json"
     if not path.is_file():
         raise FileNotFoundError(
-            f"{path} is required; this is not a V2 multispecies checkpoint"
+            f"{path} is required; this is not an MCD V2 checkpoint"
         )
     metadata = json.loads(path.read_text(encoding="utf-8"))
     expected = {
@@ -445,7 +445,7 @@ def aggregate_probabilities(
 
 
 class MultispeciesCetaceanInference(ModelInference):
-    """Predictor for a complete, standalone multispecies V2 checkpoint."""
+    """Predictor for a complete, standalone MCD V2 checkpoint."""
 
     def __init__(
         self,
@@ -615,5 +615,5 @@ class MultispeciesCetaceanInference(ModelInference):
 def get_multispecies_cetacean_inference(
     model_path: str, **kwargs: Any
 ) -> MultispeciesCetaceanInference:
-    """Construct a multispecies V2 inference backend."""
+    """Construct an MCD V2 inference backend."""
     return MultispeciesCetaceanInference(model_path, **kwargs)

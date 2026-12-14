@@ -67,7 +67,7 @@ MODEL_TYPE_TO_INFERENCE_TYPE = {
     "orcahello": "orcahello",
     "oldpodsai": "podsai",
     "podsai": "podsai",
-    "mcd": "multispecies_cetacean",
+    "mcd": "mcd",
 }
 CUSTOM_MODEL_TYPE = "podsai"
 DEFAULT_MODELS = "orcahello,oldpodsai,podsai"
@@ -572,8 +572,8 @@ def evaluate_model(
     Run a model against all test samples and accumulate results.
 
     Args:
-        model_type: Internal inference backend identifier passed to
-                    ``run_inference`` (for example, ``multispecies_cetacean``).
+        model_type: Inference backend identifier passed to ``run_inference``
+                    (for example, ``mcd``).
         model_path: Path to the model (or HuggingFace Hub model ID).
         wav_paths: List of WAV file paths.
         wav_dir: Root directory containing testing WAV files.
@@ -591,9 +591,7 @@ def evaluate_model(
         plus timing information for predict() calls.
     """
     comparison_model_type = result_model_type or model_type
-    scoring_model_type = (
-        "mcd" if model_type == "multispecies_cetacean" else model_type
-    )
+    scoring_model_type = model_type
     result = ModelResult(
         model_type=comparison_model_type,
         variant=model_variant,

@@ -197,8 +197,7 @@ def run_inference(wav_path: str, model_type: str = "podsai",
 
     Args:
         wav_path: Path to the wav file.
-        model_type: Type of model to use ('podsai', 'multispecies_cetacean',
-                    or 'orcahello').
+        model_type: Type of model to use ('podsai', 'mcd', or 'orcahello').
         model_path: Path to the model directory or HuggingFace Hub model ID.
                     Defaults to 'orcasound/orcahello-srkw-detector-v1' for orcahello
                     and PODSAI_MODEL_ID for podsai.
@@ -306,7 +305,7 @@ def run_inference(wav_path: str, model_type: str = "podsai",
         global_prediction_labels = [global_prediction_label] if global_prediction_label == "resident" else []
         global_confidence = resident_prob
 
-    elif model_type in {"podsai", "multispecies_cetacean"}:
+    elif model_type in {"podsai", "mcd"}:
         if model_type == "podsai" and model_variant not in {"ast", "wav2vec2"}:
             raise ValueError(
                 f"Unknown PODS-AI model variant: {model_variant!r}. Use 'ast' or 'wav2vec2'."
@@ -320,12 +319,12 @@ def run_inference(wav_path: str, model_type: str = "podsai",
                     model_revision = LATEST_PODSAI_MODEL_REVISION
 
         if (
-            model_type == "multispecies_cetacean"
+            model_type == "mcd"
             and model_path is None
             and inference_model is None
         ):
             raise ValueError(
-                "model_path is required for multispecies_cetacean inference"
+                "model_path is required for mcd inference"
             )
 
         if inference_model is not None:
@@ -397,7 +396,7 @@ def run_inference(wav_path: str, model_type: str = "podsai",
     else:
         raise ValueError(
             f"Unknown model type: {model_type!r}. Use 'podsai', "
-            "'multispecies_cetacean', or 'orcahello'."
+            "'mcd', or 'orcahello'."
         )
 
     return {
@@ -660,12 +659,9 @@ def main() -> int:
                 return 1
 
         try:
-            inference_model_type = (
-                "multispecies_cetacean" if args.model == "mcd" else args.model
-            )
             results = run_inference(
                 wav_path,
-                model_type=inference_model_type,
+                model_type=args.model,
                 model_path=args.model_path,
                 model_revision=args.model_revision,
                 model_variant=args.type,
