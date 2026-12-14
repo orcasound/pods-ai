@@ -202,9 +202,10 @@ not printed by the CLI.
 
 ## MCD models
 
-The `mcd` model name loads the Multispecies Cetacean Detector V2 through its
-internal `multispecies_cetacean` trigger/source/ecotype backend. The internal
-backend name is not a CLI model name. For example:
+The `mcd` model name loads the Multispecies Cetacean Detector V2. Its Python
+implementation retains the descriptive `multispecies_cetacean_inference`
+module name, but `mcd` is the model-type identifier used by the CLI and the
+shared inference factory. For example:
 
 ```text
 python src/compare_models.py \
@@ -244,13 +245,13 @@ small number of predictions. Checkpoints requiring per-window active-RMS level
 normalization automatically use the reference frontend even when compact-crop
 is selected.
 
-### Multispecies inference contract
+### MCD inference contract
 
 The model artifact must be loadable through its dedicated model type:
 
 ```python
 get_model_inference(
-    model_type="multispecies_cetacean",
+    model_type="mcd",
     model_path=VALUE,
     inference_path="compact-crop",
 )
