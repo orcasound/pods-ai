@@ -23,6 +23,7 @@ jobs:
           - orcahello
           - oldpodsai
           - podsai
+          - mcd
 
     steps:
       #- name: Harden Runner
