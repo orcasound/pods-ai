@@ -151,10 +151,6 @@ The active scripts in `src` include:
   downloading the 60-second WAV, re-running PODS-AI and OrcaHello segment inference,
   and appending segments where OrcaHello predicts resident but PODS-AI does not to
   `output/csv/new_manual_samples.csv` with corrected class `resident`.
-- [**process_testing_set_mispredictions.py**](docs/process-testing-set-mispredictions.md): Scans `output/csv/testing_60s_samples.csv`,
-  runs PODS-AI on each corresponding `output/testing-wav/<category>/...wav`, and
-  proposes `training_3s_samples.csv` rows plus `testing_60s_samples.csv` rows to
-  remove when non-adjacent high-confidence (>0.80) whale segments are found.
 - [**run_inference.py**](docs/run-inference.md): Runs a model on a wav file and prints the global prediction,
   confidence, and per-class probabilities.
 - [**export_podsai_onnx.py**](docs/export_podsai_onnx.md): Exports a PODS-AI Hugging Face AST model to ONNX for CPU inference.
