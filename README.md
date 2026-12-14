@@ -142,16 +142,10 @@ To add new testing samples:
 
 ## Adding Training Samples
 
-To add new training samples:
+To add new training samples for the "resident" class:
 
-1. Use [process_testing_set_mispredictions.py](docs/process-testing-set-mispredictions.md) to find
-   current testing set candidates to convert to training samples.
-2. For any candidate:
-   - Listen to the candidate 3-second samples by navigating to the bouts URI, to verify they sound reasonable.
-   - Remove the row from [testing_60s_samples.csv](docs/csv-manifests.md)
-   - Add rows to [training_3s_samples.csv](docs/csv-manifests.md).
-3. For any rows removed from the testing set, [add more testing samples](#adding-testing-samples)
-   so that the testing set does not shrink.
+1. Click on the cell in the "resident" row and the "# Training Samples" column.
+2. Click "Find more false negatives".
 
 ## Training a New Model
 
