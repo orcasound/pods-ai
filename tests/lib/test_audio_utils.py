@@ -28,7 +28,7 @@ from lib.audio_utils import (
 @pytest.fixture(autouse=True)
 def isolate_folder_cache():
     """Keep folder listings isolated between tests."""
-    with patch.dict(audio_utils._FOLDERS_CACHE, {}, clear=True):
+    with patch.dict(lib.audio_utils._FOLDERS_CACHE, {}, clear=True):
         yield
 
 
@@ -46,7 +46,7 @@ def test_difference_between_times_across_dst_transition(monkeypatch):
 def test_s3_folder_listing_delegates_to_orca_hls_utils():
     """Delegate S3 folder enumeration to the shared utility."""
     with patch(
-        "audio_utils.s3_utils.get_all_folders",
+        "lib.audio_utils.s3_utils.get_all_folders",
         return_value=["1700000000"],
     ) as get_shared_folders:
         assert get_all_folders("audio-orcasound-net", "node/hls/") == [
@@ -72,12 +72,12 @@ def test_download_audio_crops_and_concatenates_playlist_segments(tmp_path):
         return "input"
 
     with (
-        patch("audio_utils.get_all_folders", return_value=[str(int(start.timestamp()) - 5)]),
-        patch("audio_utils.m3u8.load", return_value=playlist),
-        patch("audio_utils.scraper.download_from_url", side_effect=download_segment) as download,
-        patch("audio_utils.ffmpeg.input", side_effect=open_input) as ffmpeg_input,
-        patch("audio_utils.ffmpeg.output", return_value="output") as ffmpeg_output,
-        patch("audio_utils.ffmpeg.run") as ffmpeg_run,
+        patch("lib.audio_utils.get_all_folders", return_value=[str(int(start.timestamp()) - 5)]),
+        patch("lib.audio_utils.m3u8.load", return_value=playlist),
+        patch("lib.audio_utils.scraper.download_from_url", side_effect=download_segment) as download,
+        patch("lib.audio_utils.ffmpeg.input", side_effect=open_input) as ffmpeg_input,
+        patch("lib.audio_utils.ffmpeg.output", return_value="output") as ffmpeg_output,
+        patch("lib.audio_utils.ffmpeg.run") as ffmpeg_run,
     ):
         result = download_audio_from_start_utc(
             "rpi_orcasound_lab", start, str(tmp_path), 8
@@ -107,12 +107,12 @@ def test_download_does_not_reuse_segments_with_the_same_basename(tmp_path):
         return "input"
 
     with (
-        patch("audio_utils.get_all_folders", return_value=[str(int(start.timestamp()) - 2)]),
-        patch("audio_utils.m3u8.load", return_value=playlist),
-        patch("audio_utils.scraper.download_from_url", side_effect=download_segment),
-        patch("audio_utils.ffmpeg.input", side_effect=open_input),
-        patch("audio_utils.ffmpeg.output", return_value="output"),
-        patch("audio_utils.ffmpeg.run"),
+        patch("lib.audio_utils.get_all_folders", return_value=[str(int(start.timestamp()) - 2)]),
+        patch("lib.audio_utils.m3u8.load", return_value=playlist),
+        patch("lib.audio_utils.scraper.download_from_url", side_effect=download_segment),
+        patch("lib.audio_utils.ffmpeg.input", side_effect=open_input),
+        patch("lib.audio_utils.ffmpeg.output", return_value="output"),
+        patch("lib.audio_utils.ffmpeg.run"),
     ):
         assert download_audio_from_start_utc("node", start, str(tmp_path), 20) is not None
 
@@ -130,9 +130,9 @@ def test_download_audio_crops_real_audio_to_requested_interval(tmp_path):
         uri="https://s3-us-west-2.amazonaws.com/audio-orcasound-net/hls/archive.m3u8",
     )
     with (
-        patch("audio_utils.get_all_folders", return_value=[str(int(start.timestamp()) - 5)]),
-        patch("audio_utils.m3u8.load", return_value=playlist),
-        patch("audio_utils.scraper.download_from_url", side_effect=lambda url, directory: shutil.copyfile(
+        patch("lib.audio_utils.get_all_folders", return_value=[str(int(start.timestamp()) - 5)]),
+        patch("lib.audio_utils.m3u8.load", return_value=playlist),
+        patch("lib.audio_utils.scraper.download_from_url", side_effect=lambda url, directory: shutil.copyfile(
             source, Path(directory) / "live000.ts"
         )),
     ):
@@ -192,9 +192,9 @@ def test_download_rejects_timestamp_gap_or_overlap(tmp_path, second_start):
         uri="https://s3-us-west-2.amazonaws.com/audio-orcasound-net/hls/archive.m3u8",
     )
     with (
-        patch("audio_utils.get_all_folders", return_value=[str(int(start.timestamp()) - 8)]),
-        patch("audio_utils.m3u8.load", return_value=playlist),
-        patch("audio_utils.scraper.download_from_url") as download,
+        patch("lib.audio_utils.get_all_folders", return_value=[str(int(start.timestamp()) - 8)]),
+        patch("lib.audio_utils.m3u8.load", return_value=playlist),
+        patch("lib.audio_utils.scraper.download_from_url") as download,
     ):
         assert download_audio_from_start_utc("node", start, str(tmp_path), 3) is None
     download.assert_not_called()
@@ -216,12 +216,12 @@ def test_thirty_second_request_requires_continuous_segments(tmp_path, third_time
     )
 
     with (
-        patch("audio_utils.get_all_folders", return_value=[str(int(start.timestamp()) - 2)]),
-        patch("audio_utils.m3u8.load", return_value=playlist),
-        patch("audio_utils.scraper.download_from_url", side_effect=_write_segment) as download,
-        patch("audio_utils.ffmpeg.input", return_value="input"),
-        patch("audio_utils.ffmpeg.output", return_value="output"),
-        patch("audio_utils.ffmpeg.run"),
+        patch("lib.audio_utils.get_all_folders", return_value=[str(int(start.timestamp()) - 2)]),
+        patch("lib.audio_utils.m3u8.load", return_value=playlist),
+        patch("lib.audio_utils.scraper.download_from_url", side_effect=_write_segment) as download,
+        patch("lib.audio_utils.ffmpeg.input", return_value="input"),
+        patch("lib.audio_utils.ffmpeg.output", return_value="output"),
+        patch("lib.audio_utils.ffmpeg.run"),
     ):
         result = download_audio_from_start_utc("node", start, str(tmp_path), 30)
     assert (result is not None) == accepted
@@ -240,12 +240,12 @@ def test_download_respects_gap_tags(tmp_path, offset, duration, accepted):
         uri="https://s3-us-west-2.amazonaws.com/audio-orcasound-net/hls/archive.m3u8",
     )
     with (
-        patch("audio_utils.get_all_folders", return_value=[str(int(start.timestamp()))]),
-        patch("audio_utils.m3u8.load", return_value=playlist),
-        patch("audio_utils.scraper.download_from_url", side_effect=_write_segment) as download,
-        patch("audio_utils.ffmpeg.input", return_value="input"),
-        patch("audio_utils.ffmpeg.output", return_value="output"),
-        patch("audio_utils.ffmpeg.run"),
+        patch("lib.audio_utils.get_all_folders", return_value=[str(int(start.timestamp()))]),
+        patch("lib.audio_utils.m3u8.load", return_value=playlist),
+        patch("lib.audio_utils.scraper.download_from_url", side_effect=_write_segment) as download,
+        patch("lib.audio_utils.ffmpeg.input", return_value="input"),
+        patch("lib.audio_utils.ffmpeg.output", return_value="output"),
+        patch("lib.audio_utils.ffmpeg.run"),
     ):
         result = download_audio_from_start_utc(
             "node", start + timedelta(seconds=offset), str(tmp_path), duration
@@ -262,14 +262,14 @@ def test_playlist_start_timestamp(tmp_path, sequence, has_pdt):
     pdt = "#EXT-X-PROGRAM-DATE-TIME:2025-01-01T00:00:10Z\n" if has_pdt else ""
     content = f"#EXTM3U\n{sequence_tag}{pdt}#EXTINF:10,\nlive001.ts\n"
     with (
-        patch("audio_utils.get_all_folders", return_value=[str(int(start.timestamp()) - 5)]),
-        patch("audio_utils.m3u8.load", side_effect=lambda url, **kwargs: m3u8.loads(
+        patch("lib.audio_utils.get_all_folders", return_value=[str(int(start.timestamp()) - 5)]),
+        patch("lib.audio_utils.m3u8.load", side_effect=lambda url, **kwargs: m3u8.loads(
             content, uri="https://s3-us-west-2.amazonaws.com/audio-orcasound-net/hls/live.m3u8", **kwargs
         )),
-        patch("audio_utils.scraper.download_from_url", side_effect=_write_segment) as download,
-        patch("audio_utils.ffmpeg.input", return_value="input") as ffmpeg_input,
-        patch("audio_utils.ffmpeg.output", return_value="output"),
-        patch("audio_utils.ffmpeg.run"),
+        patch("lib.audio_utils.scraper.download_from_url", side_effect=_write_segment) as download,
+        patch("lib.audio_utils.ffmpeg.input", return_value="input") as ffmpeg_input,
+        patch("lib.audio_utils.ffmpeg.output", return_value="output"),
+        patch("lib.audio_utils.ffmpeg.run"),
     ):
         result = download_audio_from_start_utc("node", start, str(tmp_path), 3)
     assert result is not None
@@ -286,12 +286,12 @@ def test_later_program_date_time_anchors_earlier_segment(tmp_path):
         uri="https://s3-us-west-2.amazonaws.com/audio-orcasound-net/hls/archive.m3u8",
     )
     with (
-        patch("audio_utils.get_all_folders", return_value=[str(int(start.timestamp()) - 12)]),
-        patch("audio_utils.m3u8.load", return_value=playlist),
-        patch("audio_utils.scraper.download_from_url", side_effect=_write_segment),
-        patch("audio_utils.ffmpeg.input", return_value="input") as ffmpeg_input,
-        patch("audio_utils.ffmpeg.output", return_value="output"),
-        patch("audio_utils.ffmpeg.run"),
+        patch("lib.audio_utils.get_all_folders", return_value=[str(int(start.timestamp()) - 12)]),
+        patch("lib.audio_utils.m3u8.load", return_value=playlist),
+        patch("lib.audio_utils.scraper.download_from_url", side_effect=_write_segment),
+        patch("lib.audio_utils.ffmpeg.input", return_value="input") as ffmpeg_input,
+        patch("lib.audio_utils.ffmpeg.output", return_value="output"),
+        patch("lib.audio_utils.ffmpeg.run"),
     ):
         assert download_audio_from_start_utc("node", start, str(tmp_path), 3) is not None
     assert ffmpeg_input.call_args.kwargs == {"ss": 2}
@@ -306,14 +306,14 @@ def test_download_uses_cached_folder_within_lookback(tmp_path):
         uri="https://s3-us-west-2.amazonaws.com/audio-orcasound-net/hls/archive.m3u8",
     )
     with (
-        patch("audio_utils.get_all_folders", return_value=[str(int(start.timestamp()) - 86000)]) as folders,
-        patch("audio_utils.m3u8.load", return_value=playlist) as load,
-        patch("audio_utils.scraper.download_from_url", side_effect=_write_segment),
-        patch("audio_utils.ffmpeg.input", return_value="input"),
-        patch("audio_utils.ffmpeg.output", return_value="output"),
-        patch("audio_utils.ffmpeg.run"),
+        patch("lib.audio_utils.get_all_folders", return_value=[str(int(start.timestamp()) - 86000)]) as folders,
+        patch("lib.audio_utils.m3u8.load", return_value=playlist) as load,
+        patch("lib.audio_utils.scraper.download_from_url", side_effect=_write_segment),
+        patch("lib.audio_utils.ffmpeg.input", return_value="input"),
+        patch("lib.audio_utils.ffmpeg.output", return_value="output"),
+        patch("lib.audio_utils.ffmpeg.run"),
     ):
-        assert audio_utils.get_cached_folders("audio-orcasound-net", "node/hls/") == [str(int(start.timestamp()) - 86000)]
+        assert lib.audio_utils.get_cached_folders("audio-orcasound-net", "node/hls/") == [str(int(start.timestamp()) - 86000)]
         assert download_audio_from_start_utc("node", start, str(tmp_path), 3) is not None
         assert download_audio_from_start_utc("node", start, str(tmp_path), 3) is not None
     assert folders.call_count == 1
@@ -328,14 +328,14 @@ def test_download_reuses_cached_folders(tmp_path):
         uri="https://s3-us-west-2.amazonaws.com/audio-orcasound-net/hls/live.m3u8",
     )
     with (
-        patch("audio_utils.get_all_folders", return_value=[str(int(start.timestamp()) - 2)]) as folders,
-        patch("audio_utils.m3u8.load", return_value=playlist),
-        patch("audio_utils.scraper.download_from_url", side_effect=_write_segment),
-        patch("audio_utils.ffmpeg.input", return_value="input"),
-        patch("audio_utils.ffmpeg.output", return_value="output"),
-        patch("audio_utils.ffmpeg.run"),
+        patch("lib.audio_utils.get_all_folders", return_value=[str(int(start.timestamp()) - 2)]) as folders,
+        patch("lib.audio_utils.m3u8.load", return_value=playlist),
+        patch("lib.audio_utils.scraper.download_from_url", side_effect=_write_segment),
+        patch("lib.audio_utils.ffmpeg.input", return_value="input"),
+        patch("lib.audio_utils.ffmpeg.output", return_value="output"),
+        patch("lib.audio_utils.ffmpeg.run"),
     ):
-        audio_utils.get_cached_folders("audio-orcasound-net", "node/hls/")
+        lib.audio_utils.get_cached_folders("audio-orcasound-net", "node/hls/")
         for _ in range(2):
             assert download_audio_from_start_utc("node", start, str(tmp_path), 3) is not None
     folders.assert_called_once_with("audio-orcasound-net", "node/hls/")
@@ -344,10 +344,10 @@ def test_download_reuses_cached_folders(tmp_path):
 @pytest.mark.parametrize("cached_folders", [[], ["1900000000"]])
 def test_download_without_candidate_uses_cached_listing(tmp_path, cached_folders):
     """Avoid playlist downloads when the cached listing has no candidate."""
-    audio_utils._FOLDERS_CACHE["audio-orcasound-net::node/hls/"] = cached_folders
+    lib.audio_utils._FOLDERS_CACHE["audio-orcasound-net::node/hls/"] = cached_folders
     with (
-        patch("audio_utils.get_all_folders", return_value=cached_folders) as folders,
-        patch("audio_utils.m3u8.load") as load,
+        patch("lib.audio_utils.get_all_folders", return_value=cached_folders) as folders,
+        patch("lib.audio_utils.m3u8.load") as load,
     ):
         assert download_audio_from_start_utc(
             "node", datetime(2025, 1, 1, tzinfo=timezone.utc), str(tmp_path), 3
@@ -363,9 +363,9 @@ def test_download_rejects_untrusted_segment_url(tmp_path):
         uri="https://s3-us-west-2.amazonaws.com/audio-orcasound-net/hls/archive.m3u8",
     )
     with (
-        patch("audio_utils.get_all_folders", return_value=[str(int(start.timestamp()) - 2)]),
-        patch("audio_utils.m3u8.load", return_value=playlist),
-        patch("audio_utils.scraper.download_from_url") as download,
+        patch("lib.audio_utils.get_all_folders", return_value=[str(int(start.timestamp()) - 2)]),
+        patch("lib.audio_utils.m3u8.load", return_value=playlist),
+        patch("lib.audio_utils.scraper.download_from_url") as download,
     ):
         assert download_audio_from_start_utc("node", start, str(tmp_path), 3) is None
     download.assert_not_called()
@@ -379,12 +379,12 @@ def test_download_accepts_clip_before_unanchored_discontinuity(tmp_path):
         uri="https://s3-us-west-2.amazonaws.com/audio-orcasound-net/hls/archive.m3u8",
     )
     with (
-        patch("audio_utils.get_all_folders", return_value=[str(int(start.timestamp()) - 2)]),
-        patch("audio_utils.m3u8.load", return_value=playlist),
-        patch("audio_utils.scraper.download_from_url", side_effect=_write_segment),
-        patch("audio_utils.ffmpeg.input", return_value="input"),
-        patch("audio_utils.ffmpeg.output", return_value="output"),
-        patch("audio_utils.ffmpeg.run"),
+        patch("lib.audio_utils.get_all_folders", return_value=[str(int(start.timestamp()) - 2)]),
+        patch("lib.audio_utils.m3u8.load", return_value=playlist),
+        patch("lib.audio_utils.scraper.download_from_url", side_effect=_write_segment),
+        patch("lib.audio_utils.ffmpeg.input", return_value="input"),
+        patch("lib.audio_utils.ffmpeg.output", return_value="output"),
+        patch("lib.audio_utils.ffmpeg.run"),
     ):
         assert download_audio_from_start_utc("node", start, str(tmp_path), 3) is not None
         assert download_audio_from_start_utc("node", start, str(tmp_path), 15) is None
@@ -392,7 +392,7 @@ def test_download_accepts_clip_before_unanchored_discontinuity(tmp_path):
 
 @pytest.mark.parametrize("duration", [0, -1, float("nan"), float("inf")])
 def test_download_rejects_invalid_duration(tmp_path, duration):
-    with patch("audio_utils.get_all_folders") as folders:
+    with patch("lib.audio_utils.get_all_folders") as folders:
         assert download_audio_from_start_utc(
             "node", datetime(2025, 1, 1, tzinfo=timezone.utc), str(tmp_path), duration
         ) is None
@@ -403,16 +403,16 @@ def test_download_from_url_retries_transient_network_failures(tmp_path):
     """Retry shared downloads after transient connection errors."""
     with (
         patch(
-            "audio_utils.scraper.download_from_url",
+            "lib.audio_utils.scraper.download_from_url",
             side_effect=[
                 requests.exceptions.ConnectionError(),
                 requests.exceptions.ChunkedEncodingError(),
                 None,
             ],
         ) as download_from_url,
-        patch("audio_utils.time.sleep") as sleep,
+        patch("lib.audio_utils.time.sleep") as sleep,
     ):
-        audio_utils.download_from_url("https://example.org/audio.ts", str(tmp_path))
+        lib.audio_utils.download_from_url("https://example.org/audio.ts", str(tmp_path))
 
     assert download_from_url.call_count == 3
     assert sleep.call_count == 2
@@ -423,13 +423,13 @@ def test_download_from_url_raises_after_three_transient_failures(tmp_path):
     failure = requests.exceptions.ConnectionError()
     with (
         patch(
-            "audio_utils.scraper.download_from_url",
+            "lib.audio_utils.scraper.download_from_url",
             side_effect=failure,
         ) as download_from_url,
-        patch("audio_utils.time.sleep") as sleep,
+        patch("lib.audio_utils.time.sleep") as sleep,
         pytest.raises(requests.exceptions.ConnectionError),
     ):
-        audio_utils.download_from_url("https://example.org/audio.ts", str(tmp_path))
+        lib.audio_utils.download_from_url("https://example.org/audio.ts", str(tmp_path))
 
     assert download_from_url.call_count == 3
     assert sleep.call_count == 2
@@ -439,12 +439,12 @@ def test_download_from_url_retries_urlretrieve_network_failures(tmp_path):
     """Retry URL errors raised by the shared urlretrieve-based downloader."""
     with (
         patch(
-            "audio_utils.scraper.download_from_url",
+            "lib.audio_utils.scraper.download_from_url",
             side_effect=[urllib.error.URLError("temporary failure"), None],
         ) as download_from_url,
-        patch("audio_utils.time.sleep") as sleep,
+        patch("lib.audio_utils.time.sleep") as sleep,
     ):
-        audio_utils.download_from_url("https://example.org/audio.ts", str(tmp_path))
+        lib.audio_utils.download_from_url("https://example.org/audio.ts", str(tmp_path))
 
     assert download_from_url.call_count == 2
     sleep.assert_called_once_with(1)
@@ -467,12 +467,12 @@ def test_download_from_url_removes_partial_file_before_retry(tmp_path):
 
     with (
         patch(
-            "audio_utils.scraper.download_from_url",
+            "lib.audio_utils.scraper.download_from_url",
             side_effect=fail_once_then_complete,
         ) as download_from_url,
-        patch("audio_utils.time.sleep"),
+        patch("lib.audio_utils.time.sleep"),
     ):
-        audio_utils.download_from_url("https://example.org/audio.ts", str(tmp_path))
+        lib.audio_utils.download_from_url("https://example.org/audio.ts", str(tmp_path))
 
     assert download_from_url.call_count == 2
     assert destination.read_bytes() == b"complete"
@@ -486,7 +486,7 @@ def test_download_from_url_removes_partial_file_before_retry(tmp_path):
     ],
 )
 def test_download_60s_audio_aligns_end_without_offset(end_timestamp, expected_start):
-    with patch("audio_utils.download_audio_from_start_utc", return_value="clip.wav") as download:
+    with patch("lib.audio_utils.download_audio_from_start_utc", return_value="clip.wav") as download:
         result = download_60s_audio("rpi_test", end_timestamp, "tmp")
 
     assert result == "clip.wav"
@@ -499,7 +499,7 @@ def test_download_60s_audio_aligns_end_without_offset(end_timestamp, expected_st
 
 
 def test_download_60s_audio_from_start_applies_no_offset():
-    with patch("audio_utils.download_audio_from_start_utc", return_value="clip.wav") as download:
+    with patch("lib.audio_utils.download_audio_from_start_utc", return_value="clip.wav") as download:
         result = download_60s_audio_from_start(
             "rpi_test", "2025_01_01_00_00_00_PST", "tmp"
         )

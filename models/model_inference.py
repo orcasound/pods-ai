@@ -291,7 +291,7 @@ def get_model_inference(model_path: Optional[str] = None, model_type: str = "pod
                 )
             for key in aggregation_options:
                 kwargs.pop(key, None)
-            from podsai_onnx_inference import get_podsai_onnx_inference
+            from models.podsai.podsai_onnx_inference import get_podsai_onnx_inference
             feature_extractor = kwargs.pop('feature_extractor', None)
             return get_podsai_onnx_inference(
                 model_path,
@@ -299,16 +299,16 @@ def get_model_inference(model_path: Optional[str] = None, model_type: str = "pod
                 **kwargs,
             )
 
-        from podsai_inference import get_podsai_inference
+        from models.podsai.podsai_inference import get_podsai_inference
 
         return get_podsai_inference(model_path, **kwargs)
     elif model_type == "orcahello":
         # OrcaHello SRKW detector using new inference pipeline.
         # Defaults to orcasound/orcahello-srkw-detector-v1 on HuggingFace Hub.
-        from orcahello_inference import get_orcahello_srkw_inference
+        from models.orcahello.orcahello_inference import get_orcahello_srkw_inference
 
         if model_path is None:
-            from orcahello_inference import OrcaHelloSRKWInference
+            from models.orcahello.orcahello_inference import OrcaHelloSRKWInference
             model_path = OrcaHelloSRKWInference.DEFAULT_MODEL_PATH
 
         # Filter kwargs to only include parameters supported by OrcaHelloSRKWInference.

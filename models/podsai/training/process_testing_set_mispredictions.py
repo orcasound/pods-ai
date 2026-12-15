@@ -197,7 +197,7 @@ def triage_testing_set_mispredictions(
     with open(testing_csv, newline="", encoding="utf-8") as handle:
         rows = list(csv.DictReader(handle))
 
-    from model_inference import get_model_inference
+    from models.model_inference import get_model_inference
 
     model = get_model_inference(
         model_type="podsai",

@@ -124,7 +124,7 @@ def _samples_overlap(
     right_duration: int,
 ) -> bool:
     """Compare sample windows using download_wavs validation rules."""
-    from download_wavs import CSVRow, validate_no_overlaps
+    from tools.download_wavs import CSVRow, validate_no_overlaps
 
     left_key = _sample_key(left)
     right_key = _sample_key(right)

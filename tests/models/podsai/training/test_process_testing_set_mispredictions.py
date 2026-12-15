@@ -5,6 +5,7 @@
 import csv
 from unittest.mock import Mock, patch
 
+from models.podsai.training import process_testing_set_mispredictions as ptsm_module
 from models.podsai.training.process_testing_set_mispredictions import (
     build_training_row,
     find_top_non_adjacent_segments,
@@ -95,7 +96,7 @@ def test_triage_proposes_training_rows_and_testing_removal(tmp_path):
         "hop_duration": 2.0,
     }
 
-    with patch("model_inference.get_model_inference", return_value=mock_model):
+    with patch("models.model_inference.get_model_inference", return_value=mock_model):
         training_rows, testing_rows_to_remove, summary = triage_testing_set_mispredictions(
             testing_csv=testing_csv,
             wav_dir=wav_dir,
@@ -156,7 +157,7 @@ def test_triage_skips_row_on_inference_exception(tmp_path, capsys):
     mock_model.id2label = {0: "water", 1: "resident"}
     mock_model.predict.side_effect = RuntimeError("model failed")
 
-    with patch("model_inference.get_model_inference", return_value=mock_model):
+    with patch("models.model_inference.get_model_inference", return_value=mock_model):
         training_rows, testing_rows_to_remove, summary = triage_testing_set_mispredictions(
             testing_csv=testing_csv,
             wav_dir=wav_dir,
@@ -217,7 +218,7 @@ def test_triage_skips_row_on_mismatched_inference_lengths(tmp_path, capsys):
         "hop_duration": 2.0,
     }
 
-    with patch("model_inference.get_model_inference", return_value=mock_model):
+    with patch("models.model_inference.get_model_inference", return_value=mock_model):
         training_rows, testing_rows_to_remove, summary = triage_testing_set_mispredictions(
             testing_csv=testing_csv,
             wav_dir=wav_dir,

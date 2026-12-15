@@ -16,6 +16,7 @@ from lib.audio_utils import (
     format_timestamp_pacific,
     parse_timestamp_pacific,
 )
+from models.podsai.training import add_samples as as_module
 from models.podsai.training.add_samples import (
     DEFAULT_MODEL_PATH,
     add_testing_60s_sample,
@@ -115,7 +116,7 @@ class TestFormatTimestampPacific:
 
 def test_parse_uri_returns_correct_timestamp():
     """URI timestamps are converted to corrected local time."""
-    with patch("add_samples.get_node_name_from_slug", return_value="rpi_test"):
+    with patch.object(as_module, "get_node_name_from_slug", return_value="rpi_test"):
         node_name, timestamp = parse_uri(
             "https://live.orcasound.net/bouts/new/test?time=2025-01-01T08%3A00%3A00.000Z"
         )
@@ -224,10 +225,10 @@ class TestSplitWavIntoSegments:
         # floor((60 - 3) / 2) + 1 = 29
         fake_probe = {"format": {"duration": "60.0"}}
 
-        with patch("add_samples.ffmpeg.probe", return_value=fake_probe), \
-             patch("add_samples.ffmpeg.input") as mock_input, \
-             patch("add_samples.ffmpeg.output") as mock_output, \
-             patch("add_samples.ffmpeg.run") as mock_run:
+        with patch.object(as_module.ffmpeg, "probe", return_value=fake_probe), \
+             patch.object(as_module.ffmpeg, "input") as mock_input, \
+             patch.object(as_module.ffmpeg, "output") as mock_output, \
+             patch.object(as_module.ffmpeg, "run") as mock_run:
 
             mock_stream = MagicMock()
             mock_input.return_value = mock_stream
@@ -247,10 +248,10 @@ class TestSplitWavIntoSegments:
         """Audio shorter than segment_duration should still produce one segment."""
         fake_probe = {"format": {"duration": "2.0"}}
 
-        with patch("add_samples.ffmpeg.probe", return_value=fake_probe), \
-             patch("add_samples.ffmpeg.input") as mock_input, \
-             patch("add_samples.ffmpeg.output") as mock_output, \
-             patch("add_samples.ffmpeg.run"):
+        with patch.object(as_module.ffmpeg, "probe", return_value=fake_probe), \
+             patch.object(as_module.ffmpeg, "input") as mock_input, \
+             patch.object(as_module.ffmpeg, "output") as mock_output, \
+             patch.object(as_module.ffmpeg, "run"):
 
             mock_stream = MagicMock()
             mock_input.return_value = mock_stream
@@ -269,10 +270,10 @@ class TestSplitWavIntoSegments:
         """Output filenames should replace underscores in the node name with hyphens."""
         fake_probe = {"format": {"duration": "3.0"}}
 
-        with patch("add_samples.ffmpeg.probe", return_value=fake_probe), \
-             patch("add_samples.ffmpeg.input") as mock_input, \
-             patch("add_samples.ffmpeg.output") as mock_output, \
-             patch("add_samples.ffmpeg.run"):
+        with patch.object(as_module.ffmpeg, "probe", return_value=fake_probe), \
+             patch.object(as_module.ffmpeg, "input") as mock_input, \
+             patch.object(as_module.ffmpeg, "output") as mock_output, \
+             patch.object(as_module.ffmpeg, "run"):
 
             mock_stream = MagicMock()
             mock_input.return_value = mock_stream
@@ -293,10 +294,10 @@ class TestSplitWavIntoSegments:
         """The first segment's filename should encode the base timestamp."""
         fake_probe = {"format": {"duration": "3.0"}}
 
-        with patch("add_samples.ffmpeg.probe", return_value=fake_probe), \
-             patch("add_samples.ffmpeg.input") as mock_input, \
-             patch("add_samples.ffmpeg.output") as mock_output, \
-             patch("add_samples.ffmpeg.run"):
+        with patch.object(as_module.ffmpeg, "probe", return_value=fake_probe), \
+             patch.object(as_module.ffmpeg, "input") as mock_input, \
+             patch.object(as_module.ffmpeg, "output") as mock_output, \
+             patch.object(as_module.ffmpeg, "run"):
 
             mock_stream = MagicMock()
             mock_input.return_value = mock_stream
@@ -315,10 +316,10 @@ class TestSplitWavIntoSegments:
         """Each subsequent segment should be offset by hop_duration seconds."""
         fake_probe = {"format": {"duration": "10.0"}}
 
-        with patch("add_samples.ffmpeg.probe", return_value=fake_probe), \
-             patch("add_samples.ffmpeg.input") as mock_input, \
-             patch("add_samples.ffmpeg.output") as mock_output, \
-             patch("add_samples.ffmpeg.run"):
+        with patch.object(as_module.ffmpeg, "probe", return_value=fake_probe), \
+             patch.object(as_module.ffmpeg, "input") as mock_input, \
+             patch.object(as_module.ffmpeg, "output") as mock_output, \
+             patch.object(as_module.ffmpeg, "run"):
 
             mock_stream = MagicMock()
             mock_input.return_value = mock_stream
@@ -336,7 +337,7 @@ class TestSplitWavIntoSegments:
 
     def test_returns_empty_on_probe_failure(self, tmp_path, capsys):
         """split_wav_into_segments should return [] and print an error if probing fails."""
-        with patch("add_samples.ffmpeg.probe", side_effect=Exception("probe error")):
+        with patch.object(as_module.ffmpeg, "probe", side_effect=Exception("probe error")):
             segments = split_wav_into_segments(
                 wav_file="missing.wav",
                 node_name="rpi_orcasound_lab",
@@ -357,8 +358,8 @@ class TestSplitWavIntoSegments:
         def fake_run(*args, **kwargs):
             existing.write_bytes(b"re-extracted")
 
-        with patch("add_samples.ffmpeg.probe", return_value=fake_probe), \
-             patch("add_samples.ffmpeg.run", side_effect=fake_run) as mock_run:
+        with patch.object(as_module.ffmpeg, "probe", return_value=fake_probe), \
+             patch.object(as_module.ffmpeg, "run", side_effect=fake_run) as mock_run:
 
             segments = split_wav_into_segments(
                 wav_file="fake.wav",
@@ -387,7 +388,7 @@ class TestSplitWavIntoSegments:
         original_contents = b"original source audio"
         source_path.write_bytes(original_contents)
 
-        with patch("add_samples.ffmpeg.probe") as mock_probe:
+        with patch.object(as_module.ffmpeg, "probe") as mock_probe:
             with pytest.raises(ValueError, match="collides with an output segment path"):
                 split_wav_into_segments(
                     wav_file=str(source_path),
@@ -414,8 +415,8 @@ class TestSplitWavIntoSegments:
             out_path.write_bytes(b"partial output")
             raise RuntimeError("ffmpeg failed")
 
-        with patch("add_samples.ffmpeg.probe", return_value={"format": {"duration": "3.0"}}), \
-             patch("add_samples.ffmpeg.run", side_effect=failing_run):
+        with patch.object(as_module.ffmpeg, "probe", return_value={"format": {"duration": "3.0"}}), \
+             patch.object(as_module.ffmpeg, "run", side_effect=failing_run):
             segments = split_wav_into_segments(
                 wav_file=str(source_path),
                 node_name="rpi_orcasound_lab",
@@ -445,8 +446,8 @@ class TestSplitWavIntoSegments:
             )
             segment_path.write_bytes(b"cached segment")
 
-        with patch("add_samples.ffmpeg.probe", return_value=fake_probe), \
-             patch("add_samples.ffmpeg.run", side_effect=fake_run) as mock_run:
+        with patch.object(as_module.ffmpeg, "probe", return_value=fake_probe), \
+             patch.object(as_module.ffmpeg, "run", side_effect=fake_run) as mock_run:
             first_segments = split_wav_into_segments(
                 wav_file=str(wav_one),
                 node_name="rpi_orcasound_lab",
@@ -486,8 +487,8 @@ class TestSplitWavIntoSegments:
         def fake_run(*args, **kwargs):
             existing.write_bytes(b"fresh segment")
 
-        with patch("add_samples.ffmpeg.probe", return_value=fake_probe), \
-             patch("add_samples.ffmpeg.run", side_effect=fake_run) as mock_run:
+        with patch.object(as_module.ffmpeg, "probe", return_value=fake_probe), \
+             patch.object(as_module.ffmpeg, "run", side_effect=fake_run) as mock_run:
             split_wav_into_segments(
                 wav_file="fake.wav",
                 node_name="rpi_orcasound_lab",
@@ -524,10 +525,10 @@ class TestSplitWavIntoSegments:
         new_dir = tmp_path / "new_subdir"
         assert not new_dir.exists()
 
-        with patch("add_samples.ffmpeg.probe", return_value=fake_probe), \
-             patch("add_samples.ffmpeg.input") as mock_input, \
-             patch("add_samples.ffmpeg.output") as mock_output, \
-             patch("add_samples.ffmpeg.run"):
+        with patch.object(as_module.ffmpeg, "probe", return_value=fake_probe), \
+             patch.object(as_module.ffmpeg, "input") as mock_input, \
+             patch.object(as_module.ffmpeg, "output") as mock_output, \
+             patch.object(as_module.ffmpeg, "run"):
 
             mock_stream = MagicMock()
             mock_input.return_value = mock_stream
@@ -633,10 +634,10 @@ class TestAddSamples:
             "global_confidence": 0.92
         }
 
-        with patch("add_samples.split_wav_into_segments", return_value=fake_segments), \
-             patch("add_samples.get_model_inference", return_value=mock_model), \
-             patch("add_samples.lookup_detection_in_csv", return_value=None), \
-             patch("add_samples.generate_uri", return_value="https://example.com/test"):
+        with patch.object(as_module, "split_wav_into_segments", return_value=fake_segments), \
+             patch.object(as_module, "get_model_inference", return_value=mock_model), \
+             patch.object(as_module, "lookup_detection_in_csv", return_value=None), \
+             patch.object(as_module, "generate_uri", return_value="https://example.com/test"):
 
             results = add_training_3s_samples(
                 wav_file="fake.wav",
@@ -666,11 +667,12 @@ class TestAddSamples:
             "global_confidence": 0.92,
         }
 
-        with patch(
-            "add_samples.split_wav_into_segments",
+        with patch.object(
+            as_module,
+            "split_wav_into_segments",
             return_value=[(segment_path, "2025_01_01_00_00_02_PST")],
-        ), patch("add_samples.lookup_detection_in_csv", return_value=None), patch(
-            "add_samples.get_node_slug", return_value="test"
+        ), patch.object(as_module, "lookup_detection_in_csv", return_value=None), patch.object(
+            as_module, "get_node_slug", return_value="test"
         ):
             rows = add_training_3s_samples(
                 wav_file="fake.wav",
@@ -695,13 +697,14 @@ class TestAddSamples:
             "global_confidence": 0.92,
         }
 
-        with patch("add_samples.get_node_name_from_slug", return_value="rpi_test"), patch(
-            "audio_utils.download_audio_from_start_utc", return_value="fake.wav"
-        ) as mock_download, patch(
-            "add_samples.split_wav_into_segments",
+        with patch.object(as_module, "get_node_name_from_slug", return_value="rpi_test"), patch(
+            "lib.audio_utils.download_audio_from_start_utc", return_value="fake.wav"
+        ) as mock_download, patch.object(
+            as_module,
+            "split_wav_into_segments",
             return_value=[(segment_path, corrected_timestamp)],
-        ) as mock_split, patch("add_samples.lookup_detection_in_csv", return_value=None), patch(
-            "add_samples.get_node_slug", return_value="test"
+        ) as mock_split, patch.object(as_module, "lookup_detection_in_csv", return_value=None), patch.object(
+            as_module, "get_node_slug", return_value="test"
         ):
             source_uri = (
                 "https://live.orcasound.net/bouts/new/test?"
@@ -731,10 +734,10 @@ class TestAddSamples:
             "global_confidence": 0.75
         }
 
-        with patch("add_samples.split_wav_into_segments", return_value=fake_segments), \
-             patch("add_samples.get_model_inference", return_value=mock_model) as mock_get_model, \
-             patch("add_samples.lookup_detection_in_csv", return_value=None), \
-             patch("add_samples.generate_uri", return_value="https://example.com/test"):
+        with patch.object(as_module, "split_wav_into_segments", return_value=fake_segments), \
+             patch.object(as_module, "get_model_inference", return_value=mock_model) as mock_get_model, \
+             patch.object(as_module, "lookup_detection_in_csv", return_value=None), \
+             patch.object(as_module, "generate_uri", return_value="https://example.com/test"):
 
             add_training_3s_samples(
                 wav_file="fake.wav",
@@ -757,9 +760,9 @@ class TestAddSamples:
             "global_confidence": 0.75,
         }
 
-        with patch("add_samples.split_wav_into_segments", return_value=fake_segments), \
-             patch("add_samples.lookup_detection_in_csv", return_value=None), \
-             patch("add_samples.generate_uri", return_value="https://example.com/test"):
+        with patch.object(as_module, "split_wav_into_segments", return_value=fake_segments), \
+             patch.object(as_module, "lookup_detection_in_csv", return_value=None), \
+             patch.object(as_module, "generate_uri", return_value="https://example.com/test"):
             results = add_training_3s_samples(
                 wav_file="fake.wav",
                 node_name="rpi_orcasound_lab",
@@ -782,9 +785,9 @@ class TestAddSamples:
             "global_confidence": 0.75,
         }
 
-        with patch("add_samples.split_wav_into_segments", return_value=fake_segments), \
-             patch("add_samples.lookup_detection_in_csv", return_value=None), \
-             patch("add_samples.generate_uri", return_value="https://example.com/test"):
+        with patch.object(as_module, "split_wav_into_segments", return_value=fake_segments), \
+             patch.object(as_module, "lookup_detection_in_csv", return_value=None), \
+             patch.object(as_module, "generate_uri", return_value="https://example.com/test"):
             results = add_training_3s_samples(
                 wav_file="fake.wav",
                 node_name="rpi_orcasound_lab",
@@ -806,9 +809,9 @@ class TestAddSamples:
             {"global_prediction_label": "resident", "global_confidence": 0.80},
         ]
 
-        with patch("add_samples.split_wav_into_segments", return_value=fake_segments), \
-             patch("add_samples.lookup_detection_in_csv", return_value=None), \
-             patch("add_samples.generate_uri", return_value="https://example.com/test"):
+        with patch.object(as_module, "split_wav_into_segments", return_value=fake_segments), \
+             patch.object(as_module, "lookup_detection_in_csv", return_value=None), \
+             patch.object(as_module, "generate_uri", return_value="https://example.com/test"):
             results = add_training_3s_samples(
                 wav_file="fake.wav",
                 node_name="rpi_orcasound_lab",
@@ -832,9 +835,9 @@ class TestAddSamples:
             "global_confidence": 0.85,
         }
 
-        with patch("add_samples.split_wav_into_segments", return_value=fake_segments), \
-             patch("add_samples.lookup_detection_in_csv", return_value=None), \
-             patch("add_samples.generate_uri", return_value="https://example.com/test"):
+        with patch.object(as_module, "split_wav_into_segments", return_value=fake_segments), \
+             patch.object(as_module, "lookup_detection_in_csv", return_value=None), \
+             patch.object(as_module, "generate_uri", return_value="https://example.com/test"):
             add_training_3s_samples(
                 wav_file="fake.wav",
                 node_name="rpi_orcasound_lab",
@@ -865,7 +868,7 @@ class TestAddSamples:
 
     def test_returns_empty_when_no_segments(self, tmp_path):
         """add_training_3s_samples should return [] if split_wav_into_segments yields nothing."""
-        with patch("add_samples.split_wav_into_segments", return_value=[]):
+        with patch.object(as_module, "split_wav_into_segments", return_value=[]):
             results = add_training_3s_samples(
                 wav_file="fake.wav",
                 node_name="rpi_orcasound_lab",
@@ -884,10 +887,10 @@ class TestAddSamples:
             "global_confidence": 0.80
         }
 
-        with patch("add_samples.split_wav_into_segments", return_value=fake_segments), \
-             patch("add_samples.get_model_inference", return_value=mock_model) as mock_get_model, \
-             patch("add_samples.lookup_detection_in_csv", return_value=None), \
-             patch("add_samples.generate_uri", return_value="https://example.com/test"):
+        with patch.object(as_module, "split_wav_into_segments", return_value=fake_segments), \
+             patch.object(as_module, "get_model_inference", return_value=mock_model) as mock_get_model, \
+             patch.object(as_module, "lookup_detection_in_csv", return_value=None), \
+             patch.object(as_module, "generate_uri", return_value="https://example.com/test"):
 
             add_training_3s_samples(
                 wav_file="fake.wav",
@@ -909,10 +912,10 @@ class TestAddSamples:
             "global_confidence": 0.80
         }
 
-        with patch("add_samples.split_wav_into_segments", return_value=fake_segments), \
-             patch("add_samples.get_model_inference") as mock_get_model, \
-             patch("add_samples.lookup_detection_in_csv", return_value=None), \
-             patch("add_samples.generate_uri", return_value="https://example.com/test"):
+        with patch.object(as_module, "split_wav_into_segments", return_value=fake_segments), \
+             patch.object(as_module, "get_model_inference") as mock_get_model, \
+             patch.object(as_module, "lookup_detection_in_csv", return_value=None), \
+             patch.object(as_module, "generate_uri", return_value="https://example.com/test"):
 
             add_training_3s_samples(
                 wav_file="fake.wav",
@@ -935,10 +938,10 @@ class TestAddSamples:
             "global_confidence": 0.70
         }
 
-        with patch("add_samples.split_wav_into_segments", return_value=fake_segments), \
-             patch("add_samples.get_model_inference", return_value=mock_model) as mock_get_model, \
-             patch("add_samples.lookup_detection_in_csv", return_value=None), \
-             patch("add_samples.generate_uri", return_value="https://example.com/test"):
+        with patch.object(as_module, "split_wav_into_segments", return_value=fake_segments), \
+             patch.object(as_module, "get_model_inference", return_value=mock_model) as mock_get_model, \
+             patch.object(as_module, "lookup_detection_in_csv", return_value=None), \
+             patch.object(as_module, "generate_uri", return_value="https://example.com/test"):
 
             add_training_3s_samples(
                 wav_file="fake.wav",
@@ -960,10 +963,10 @@ class TestAddSamples:
             "global_confidence": 0.65
         }
 
-        with patch("add_samples.split_wav_into_segments", return_value=fake_segments) as mock_split, \
-             patch("add_samples.get_model_inference", return_value=mock_model), \
-             patch("add_samples.lookup_detection_in_csv", return_value=None), \
-             patch("add_samples.generate_uri", return_value="https://example.com/test"):
+        with patch.object(as_module, "split_wav_into_segments", return_value=fake_segments) as mock_split, \
+             patch.object(as_module, "get_model_inference", return_value=mock_model), \
+             patch.object(as_module, "lookup_detection_in_csv", return_value=None), \
+             patch.object(as_module, "generate_uri", return_value="https://example.com/test"):
 
             add_training_3s_samples(
                 wav_file="rpi-orcasound-lab_2025_01_15_12_30_00_PST.wav",
@@ -985,10 +988,10 @@ class TestAddSamples:
             "global_confidence": 0.88
         }
 
-        with patch("add_samples.split_wav_into_segments", return_value=fake_segments) as mock_split, \
-             patch("add_samples.get_model_inference", return_value=mock_model), \
-             patch("add_samples.lookup_detection_in_csv", return_value=None), \
-             patch("add_samples.generate_uri", return_value="https://example.com/test"):
+        with patch.object(as_module, "split_wav_into_segments", return_value=fake_segments) as mock_split, \
+             patch.object(as_module, "get_model_inference", return_value=mock_model), \
+             patch.object(as_module, "lookup_detection_in_csv", return_value=None), \
+             patch.object(as_module, "generate_uri", return_value="https://example.com/test"):
 
             add_training_3s_samples(
                 wav_file="rpi-orcasound-lab_2025_01_15_12_30_00_PST.wav",
@@ -1019,8 +1022,8 @@ class TestAddTesting60sSample:
             {"description": "from detections", "notes": "from_notes", "tags": "resident;vessel"},
         )()
 
-        with patch("add_samples.lookup_detection_in_csv", return_value=detection_info) as mock_lookup, \
-             patch("add_samples.generate_uri", return_value="https://example.com/test"):
+        with patch.object(as_module, "lookup_detection_in_csv", return_value=detection_info) as mock_lookup, \
+             patch.object(as_module, "generate_uri", return_value="https://example.com/test"):
             row = add_testing_60s_sample(
                 node_name="rpi_orcasound_lab",
                 start_timestamp="2025_01_15_12_30_02_PST",
@@ -1042,8 +1045,8 @@ class TestAddTesting60sSample:
 
     def test_uses_fallback_metadata_when_detection_missing(self):
         """Rows should use fallback description/notes/tags when detections.csv has no match."""
-        with patch("add_samples.lookup_detection_in_csv", return_value=None), \
-             patch("add_samples.generate_uri", return_value="https://example.com/test") as mock_generate_uri:
+        with patch.object(as_module, "lookup_detection_in_csv", return_value=None), \
+             patch.object(as_module, "generate_uri", return_value="https://example.com/test") as mock_generate_uri:
             row = add_testing_60s_sample(
                 node_name="rpi_orcasound_lab",
                 start_timestamp="2025_01_15_12_30_02_PST",
@@ -1071,7 +1074,7 @@ class TestMain:
         wav_path = tmp_path / "input.wav"
         wav_path.write_bytes(b"wav")
 
-        with patch("add_samples.add_training_3s_samples", return_value=[{"Category": "resident"}]) as mock_add_samples:
+        with patch.object(as_module, "add_training_3s_samples", return_value=[{"Category": "resident"}]) as mock_add_samples:
             monkeypatch.setattr(
                 sys,
                 "argv",

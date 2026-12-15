@@ -95,7 +95,7 @@ def test_tag_at_checked_out_commit_supplies_version(tmp_path, monkeypatch):
             command, 0, stdout="TestingDataset.v3.4.5\nother-tag\n", stderr=""
         )
 
-    monkeypatch.setattr("testing_dataset.subprocess.run", fake_run)
+    monkeypatch.setattr("evaluation.testing_dataset.subprocess.run", fake_run)
 
     metadata = load_testing_dataset_metadata(repo_path=tmp_path)
 
@@ -110,7 +110,7 @@ def test_head_tag_fallback_is_unversioned_when_no_matching_tag(tmp_path, monkeyp
         """Return only unrelated tags for the checked-out commit."""
         return subprocess.CompletedProcess(command, 0, stdout="v1.0.0\n", stderr="")
 
-    monkeypatch.setattr("testing_dataset.subprocess.run", fake_run)
+    monkeypatch.setattr("evaluation.testing_dataset.subprocess.run", fake_run)
 
     metadata = load_testing_dataset_metadata(repo_path=tmp_path)
 
@@ -130,7 +130,7 @@ def test_multiple_head_dataset_tags_fall_back_to_unversioned(tmp_path, monkeypat
             stderr="",
         )
 
-    monkeypatch.setattr("testing_dataset.subprocess.run", fake_run)
+    monkeypatch.setattr("evaluation.testing_dataset.subprocess.run", fake_run)
 
     metadata = load_testing_dataset_metadata(repo_path=tmp_path)
 
@@ -145,7 +145,7 @@ def test_head_tag_is_not_used_when_disabled(tmp_path, monkeypatch):
         """Fail if HEAD probing is attempted."""
         raise AssertionError("HEAD tag lookup should be disabled")
 
-    monkeypatch.setattr("testing_dataset.subprocess.run", fail_if_called)
+    monkeypatch.setattr("evaluation.testing_dataset.subprocess.run", fail_if_called)
 
     metadata = load_testing_dataset_metadata(repo_path=tmp_path, allow_head_tag=False)
 

@@ -17,9 +17,9 @@ import soundfile as sf
 from pathlib import Path
 from unittest.mock import Mock, patch
 import torch
-from models.podsai.podsai_inference import NUM_SPECIAL_TOKENS
+from models.podsai import podsai_inference as pi_module
 from models.podsai.model_revisions import LATEST_PODSAI_MODEL_REVISION
-from models.podsai.podsai_inference import PodsAIInference
+from models.podsai.podsai_inference import NUM_SPECIAL_TOKENS, PodsAIInference
 
 # Pinned PODS-AI model revision for integration-test stability.
 PODSAI_TEST_MODEL_ID = "davethaler/whale-call-detector"
@@ -177,8 +177,8 @@ def synthetic_audio_60s():
 class TestPodsAIInferenceIndexing:
     """Test indexing semantics for timestamp correction."""
 
-    @patch('podsai_inference.AutoModelForAudioClassification')
-    @patch('podsai_inference.AutoFeatureExtractor')
+    @patch.object(pi_module, 'AutoModelForAudioClassification')
+    @patch.object(pi_module, 'AutoFeatureExtractor')
     def test_output_length_with_hop_duration_2(
         self, mock_extractor_class, mock_model_class,
         mock_feature_extractor, mock_podsai_model, synthetic_audio_60s
@@ -186,8 +186,6 @@ class TestPodsAIInferenceIndexing:
         """Test that local_confidences length is correct with 2-second hop."""
         mock_extractor_class.from_pretrained = Mock(return_value=mock_feature_extractor)
         mock_model_class.from_pretrained = Mock(return_value=mock_podsai_model)
-
-        from podsai_inference import PodsAIInference
 
         model = PodsAIInference("test-model-path")
         result = model.predict(synthetic_audio_60s, segment_duration=3, hop_duration=2)
@@ -202,8 +200,8 @@ class TestPodsAIInferenceIndexing:
         # For timestamp correction to work as documented, extract_training_samples.py
         # must infer hop_duration = audio_duration / len(local_confidences).
     
-    @patch('podsai_inference.AutoModelForAudioClassification')
-    @patch('podsai_inference.AutoFeatureExtractor')
+    @patch.object(pi_module, 'AutoModelForAudioClassification')
+    @patch.object(pi_module, 'AutoFeatureExtractor')
     def test_output_length_with_hop_duration_1(
         self, mock_extractor_class, mock_model_class,
         mock_feature_extractor, mock_podsai_model, synthetic_audio_60s
@@ -211,8 +209,6 @@ class TestPodsAIInferenceIndexing:
         """Test one-second hop behavior."""
         mock_extractor_class.from_pretrained = Mock(return_value=mock_feature_extractor)
         mock_model_class.from_pretrained = Mock(return_value=mock_podsai_model)
-        
-        from podsai_inference import PodsAIInference
         
         model = PodsAIInference("test-model-path")
         result = model.predict(synthetic_audio_60s, segment_duration=3, hop_duration=1)
@@ -223,8 +219,8 @@ class TestPodsAIInferenceIndexing:
         
         # With 1-second hop, local_confidences[i] ≈ second i.
     
-    @patch('podsai_inference.AutoModelForAudioClassification')
-    @patch('podsai_inference.AutoFeatureExtractor')
+    @patch.object(pi_module, 'AutoModelForAudioClassification')
+    @patch.object(pi_module, 'AutoFeatureExtractor')
     def test_index_to_time_mapping(
         self, mock_extractor_class, mock_model_class,
         mock_feature_extractor, mock_podsai_model, synthetic_audio_60s
@@ -233,7 +229,6 @@ class TestPodsAIInferenceIndexing:
         mock_extractor_class.from_pretrained = Mock(return_value=mock_feature_extractor)
         mock_model_class.from_pretrained = Mock(return_value=mock_podsai_model)
         
-        from podsai_inference import PodsAIInference
         import librosa
         
         model = PodsAIInference("test-model-path")
@@ -259,8 +254,8 @@ class TestPodsAIInferenceIndexing:
                 assert expected_time < audio_duration + hop_duration, \
                     f"Index {i} maps to {expected_time}s, beyond audio duration {audio_duration}s"
     
-    @patch('podsai_inference.AutoModelForAudioClassification')
-    @patch('podsai_inference.AutoFeatureExtractor')
+    @patch.object(pi_module, 'AutoModelForAudioClassification')
+    @patch.object(pi_module, 'AutoFeatureExtractor')
     def test_short_audio_handling(
         self, mock_extractor_class, mock_model_class,
         mock_feature_extractor, mock_podsai_model
@@ -278,8 +273,6 @@ class TestPodsAIInferenceIndexing:
             audio_path = f.name
         
         try:
-            from podsai_inference import PodsAIInference
-            
             model = PodsAIInference("test-model-path")
             result = model.predict(audio_path, segment_duration=3, hop_duration=2)
             
@@ -291,8 +284,8 @@ class TestPodsAIInferenceIndexing:
         finally:
             Path(audio_path).unlink(missing_ok=True)
     
-    @patch('podsai_inference.AutoModelForAudioClassification')
-    @patch('podsai_inference.AutoFeatureExtractor')
+    @patch.object(pi_module, 'AutoModelForAudioClassification')
+    @patch.object(pi_module, 'AutoFeatureExtractor')
     def test_exact_multiple_of_hop_duration(
         self, mock_extractor_class, mock_model_class,
         mock_feature_extractor, mock_podsai_model
@@ -310,8 +303,6 @@ class TestPodsAIInferenceIndexing:
             audio_path = f.name
         
         try:
-            from podsai_inference import PodsAIInference
-            
             model = PodsAIInference("test-model-path")
             result = model.predict(audio_path, segment_duration=3, hop_duration=2)
             
@@ -325,8 +316,8 @@ class TestPodsAIInferenceIndexing:
         finally:
             Path(audio_path).unlink(missing_ok=True)
     
-    @patch('podsai_inference.AutoModelForAudioClassification')
-    @patch('podsai_inference.AutoFeatureExtractor')
+    @patch.object(pi_module, 'AutoModelForAudioClassification')
+    @patch.object(pi_module, 'AutoFeatureExtractor')
     def test_output_format_compatibility(
         self, mock_extractor_class, mock_model_class,
         mock_feature_extractor, mock_podsai_model, synthetic_audio_60s
@@ -334,8 +325,6 @@ class TestPodsAIInferenceIndexing:
         """Test that output format matches expected interface."""
         mock_extractor_class.from_pretrained = Mock(return_value=mock_feature_extractor)
         mock_model_class.from_pretrained = Mock(return_value=mock_podsai_model)
-        
-        from podsai_inference import PodsAIInference
         
         model = PodsAIInference("test-model-path")
         result = model.predict(synthetic_audio_60s, segment_duration=3, hop_duration=2)
@@ -370,8 +359,8 @@ class TestPodsAIInferenceIndexing:
         assert result["hop_duration"] == 2.0
         assert result["segment_duration"] == 3.0
 
-    @patch('podsai_inference.AutoModelForAudioClassification')
-    @patch('podsai_inference.AutoFeatureExtractor')
+    @patch.object(pi_module, 'AutoModelForAudioClassification')
+    @patch.object(pi_module, 'AutoFeatureExtractor')
     def test_global_prediction_preserves_multiple_qualifying_whale_classes(
         self, mock_extractor_class, mock_model_class,
         mock_feature_extractor
@@ -413,8 +402,6 @@ class TestPodsAIInferenceIndexing:
         mock_extractor_class.from_pretrained = Mock(return_value=mock_feature_extractor)
         mock_model_class.from_pretrained = Mock(return_value=mock_model)
 
-        from podsai_inference import PodsAIInference
-
         model = PodsAIInference("test-model-path", min_num_positive_calls_threshold=2)
         sr = 16000
         audio = np.zeros(30 * sr, dtype=np.float32)
@@ -432,8 +419,8 @@ class TestPodsAIInferenceIndexing:
             set(result["global_prediction_labels"])
         )
 
-    @patch('podsai_inference.AutoModelForAudioClassification')
-    @patch('podsai_inference.AutoFeatureExtractor')
+    @patch.object(pi_module, 'AutoModelForAudioClassification')
+    @patch.object(pi_module, 'AutoFeatureExtractor')
     def test_global_prediction_prioritizes_negative_labels_over_background_labels(
         self, mock_extractor_class, mock_model_class,
         mock_feature_extractor
@@ -473,8 +460,6 @@ class TestPodsAIInferenceIndexing:
         mock_extractor_class.from_pretrained = Mock(return_value=mock_feature_extractor)
         mock_model_class.from_pretrained = Mock(return_value=mock_model)
 
-        from podsai_inference import PodsAIInference
-
         model = PodsAIInference("test-model-path", min_num_positive_calls_threshold=2)
         sr = 16000
         audio = np.zeros(30 * sr, dtype=np.float32)
@@ -489,8 +474,8 @@ class TestPodsAIInferenceIndexing:
         assert result["global_prediction_label"] == "bird"
         assert result["global_prediction_labels"] == ["bird", "jingle", "vessel", "water"]
 
-    @patch('podsai_inference.AutoModelForAudioClassification')
-    @patch('podsai_inference.AutoFeatureExtractor')
+    @patch.object(pi_module, 'AutoModelForAudioClassification')
+    @patch.object(pi_module, 'AutoFeatureExtractor')
     def test_global_prediction_excludes_negative_labels_without_enough_non_adjacent_events(
         self, mock_extractor_class, mock_model_class,
         mock_feature_extractor
@@ -530,8 +515,6 @@ class TestPodsAIInferenceIndexing:
         mock_extractor_class.from_pretrained = Mock(return_value=mock_feature_extractor)
         mock_model_class.from_pretrained = Mock(return_value=mock_model)
 
-        from podsai_inference import PodsAIInference
-
         model = PodsAIInference("test-model-path", min_num_positive_calls_threshold=2)
         sr = 16000
         audio = np.zeros(30 * sr, dtype=np.float32)
@@ -547,8 +530,8 @@ class TestPodsAIInferenceIndexing:
         assert "bird" not in result["global_prediction_labels"]
         assert "jingle" not in result["global_prediction_labels"]
 
-    @patch('podsai_inference.AutoModelForAudioClassification')
-    @patch('podsai_inference.AutoFeatureExtractor')
+    @patch.object(pi_module, 'AutoModelForAudioClassification')
+    @patch.object(pi_module, 'AutoFeatureExtractor')
     def test_global_prediction_has_empty_labels_when_no_class_qualifies(
         self, mock_extractor_class, mock_model_class,
         mock_feature_extractor
@@ -588,8 +571,6 @@ class TestPodsAIInferenceIndexing:
         mock_extractor_class.from_pretrained = Mock(return_value=mock_feature_extractor)
         mock_model_class.from_pretrained = Mock(return_value=mock_model)
 
-        from podsai_inference import PodsAIInference
-
         model = PodsAIInference("test-model-path", min_num_positive_calls_threshold=2)
         sr = 16000
         audio = np.zeros(30 * sr, dtype=np.float32)
@@ -603,8 +584,8 @@ class TestPodsAIInferenceIndexing:
 
         assert result["global_prediction_labels"] == []
     
-    @patch('podsai_inference.AutoModelForAudioClassification')
-    @patch('podsai_inference.AutoFeatureExtractor')
+    @patch.object(pi_module, 'AutoModelForAudioClassification')
+    @patch.object(pi_module, 'AutoFeatureExtractor')
     def test_empty_audio_handling(
         self, mock_extractor_class, mock_model_class,
         mock_feature_extractor, mock_podsai_model
@@ -622,8 +603,6 @@ class TestPodsAIInferenceIndexing:
             audio_path = f.name
         
         try:
-            from podsai_inference import PodsAIInference
-            
             model = PodsAIInference("test-model-path")
             result = model.predict(audio_path, segment_duration=3, hop_duration=2)
             
@@ -651,8 +630,8 @@ class TestPodsAIInferenceIndexing:
         finally:
             Path(audio_path).unlink(missing_ok=True)
     
-    @patch('podsai_inference.AutoModelForAudioClassification')
-    @patch('podsai_inference.AutoFeatureExtractor')
+    @patch.object(pi_module, 'AutoModelForAudioClassification')
+    @patch.object(pi_module, 'AutoFeatureExtractor')
     def test_call_likelihood_computation(
         self, mock_extractor_class, mock_model_class,
         mock_feature_extractor, synthetic_audio_60s
@@ -695,8 +674,6 @@ class TestPodsAIInferenceIndexing:
         mock_extractor_class.from_pretrained = Mock(return_value=mock_feature_extractor)
         mock_model_class.from_pretrained = Mock(return_value=mock_model)
         
-        from podsai_inference import PodsAIInference
-        
         model = PodsAIInference("test-model-path")
         result = model.predict(synthetic_audio_60s, segment_duration=3, hop_duration=2)
         
@@ -706,8 +683,8 @@ class TestPodsAIInferenceIndexing:
         assert all(0.0 <= c <= 1.0 for c in result["local_confidences"])
         assert len(result["local_confidences"]) == 29  # 60s audio, 2s hop
 
-    @patch('podsai_inference.AutoModelForAudioClassification')
-    @patch('podsai_inference.AutoFeatureExtractor')
+    @patch.object(pi_module, 'AutoModelForAudioClassification')
+    @patch.object(pi_module, 'AutoFeatureExtractor')
     def test_deterministic_logits_per_class_probabilities_and_global_confidence(
         self, mock_extractor_class, mock_model_class, mock_feature_extractor
     ):
@@ -756,8 +733,6 @@ class TestPodsAIInferenceIndexing:
         mock_extractor_class.from_pretrained = Mock(return_value=mock_feature_extractor)
         mock_model_class.from_pretrained = Mock(return_value=mock_model)
 
-        from podsai_inference import PodsAIInference
-
         model = PodsAIInference("test-model-path")
 
         # Create a short 6-second silent WAV that yields 3 positions with segment=2, hop=2
@@ -792,8 +767,8 @@ class TestPodsAIInferenceIndexing:
         assert result["global_prediction_label"] == "resident"
         assert pytest.approx(result["global_confidence"], rel=1e-6) == expected_resident_mean
 
-    @patch('podsai_inference.AutoModelForAudioClassification')
-    @patch('podsai_inference.AutoFeatureExtractor')
+    @patch.object(pi_module, 'AutoModelForAudioClassification')
+    @patch.object(pi_module, 'AutoFeatureExtractor')
     def test_deterministic_logits_background_global_confidence_matches_selected_class_probability(
         self, mock_extractor_class, mock_model_class, mock_feature_extractor
     ):
@@ -835,8 +810,6 @@ class TestPodsAIInferenceIndexing:
         mock_extractor_class.from_pretrained = Mock(return_value=mock_feature_extractor)
         mock_model_class.from_pretrained = Mock(return_value=mock_model)
 
-        from podsai_inference import PodsAIInference
-
         model = PodsAIInference("test-model-path")
 
         sr = 16000
@@ -866,8 +839,8 @@ class TestPodsAIInferenceIndexing:
         assert pytest.approx(result["per_class_probabilities"]["water"], abs=1e-6) == expected_water_mean
         assert pytest.approx(result["global_confidence"], abs=1e-6) == expected_water_probability
 
-    @patch('podsai_inference.AutoModelForAudioClassification')
-    @patch('podsai_inference.AutoFeatureExtractor')
+    @patch.object(pi_module, 'AutoModelForAudioClassification')
+    @patch.object(pi_module, 'AutoFeatureExtractor')
     def test_ast_path_uses_segment_frame_length(
         self, mock_extractor_class, mock_model_class,
         mock_feature_extractor, synthetic_audio_60s
@@ -918,8 +891,6 @@ class TestPodsAIInferenceIndexing:
         mock_extractor_class.from_pretrained = Mock(return_value=mock_feature_extractor)
         mock_model_class.from_pretrained = Mock(return_value=mock_model)
 
-        from podsai_inference import PodsAIInference
-
         model = PodsAIInference("test-model-path")
 
         result = model.predict(synthetic_audio_60s, segment_duration=3, hop_duration=2)
@@ -943,16 +914,14 @@ class TestPodsAIInferenceIndexing:
 class TestPodsAIInferenceErrorHandling:
     """Test error handling in PodsAIInference."""
 
-    @patch('podsai_inference.AutoModelForAudioClassification')
-    @patch('podsai_inference.AutoFeatureExtractor')
+    @patch.object(pi_module, 'AutoModelForAudioClassification')
+    @patch.object(pi_module, 'AutoFeatureExtractor')
     def test_feature_extractor_fails_immediately_on_bad_revision(
         self, mock_extractor_class, mock_model_class, mock_feature_extractor, mock_podsai_model
     ):
         """When a pinned revision fails, the job must fail immediately (no fallback)."""
         mock_extractor_class.from_pretrained.side_effect = OSError("revision not found")
         mock_model_class.from_pretrained = Mock(return_value=mock_podsai_model)
-
-        from podsai_inference import PodsAIInference
 
         with pytest.raises(RuntimeError):
             PodsAIInference("test-model-path", model_revision="deadbeef")
@@ -961,8 +930,8 @@ class TestPodsAIInferenceErrorHandling:
         assert mock_extractor_class.from_pretrained.call_args.args[0] == "test-model-path"
         assert mock_extractor_class.from_pretrained.call_args.kwargs.get("revision") == "deadbeef"
 
-    @patch('podsai_inference.AutoModelForAudioClassification')
-    @patch('podsai_inference.AutoFeatureExtractor')
+    @patch.object(pi_module, 'AutoModelForAudioClassification')
+    @patch.object(pi_module, 'AutoFeatureExtractor')
     def test_accepts_abiotic_as_background_class(
         self, mock_extractor_class, mock_model_class,
         mock_feature_extractor, mock_podsai_model
@@ -978,14 +947,12 @@ class TestPodsAIInferenceErrorHandling:
         mock_extractor_class.from_pretrained = Mock(return_value=mock_feature_extractor)
         mock_model_class.from_pretrained = Mock(return_value=mock_podsai_model)
 
-        from podsai_inference import PodsAIInference
-
         model = PodsAIInference("test-model-path")
 
         assert model.negative_class_ids == {0}
     
-    @patch('podsai_inference.AutoModelForAudioClassification')
-    @patch('podsai_inference.AutoFeatureExtractor')
+    @patch.object(pi_module, 'AutoModelForAudioClassification')
+    @patch.object(pi_module, 'AutoFeatureExtractor')
     def test_invalid_audio_file(
         self, mock_extractor_class, mock_model_class,
         mock_feature_extractor, mock_podsai_model
@@ -993,8 +960,6 @@ class TestPodsAIInferenceErrorHandling:
         """Test handling of invalid audio file."""
         mock_extractor_class.from_pretrained = Mock(return_value=mock_feature_extractor)
         mock_model_class.from_pretrained = Mock(return_value=mock_podsai_model)
-        
-        from podsai_inference import PodsAIInference
         
         model = PodsAIInference("test-model-path")
         result = model.predict("nonexistent.wav", segment_duration=3, hop_duration=2)
@@ -1021,8 +986,8 @@ class TestPodsAIInferenceErrorHandling:
         assert result["hop_duration"] == 2.0
         assert result["segment_duration"] == 3.0
     
-    @patch('podsai_inference.AutoModelForAudioClassification')
-    @patch('podsai_inference.AutoFeatureExtractor')
+    @patch.object(pi_module, 'AutoModelForAudioClassification')
+    @patch.object(pi_module, 'AutoFeatureExtractor')
     def test_model_missing_negative_class(
         self, mock_extractor_class, mock_model_class
     ):
@@ -1043,8 +1008,6 @@ class TestPodsAIInferenceErrorHandling:
         mock_config._commit_hash = None  # Optional, can be None
         
         mock_model_class.from_pretrained = Mock(return_value=mock_model)
-        
-        from podsai_inference import PodsAIInference
         
         # Should raise ValueError for missing negative class.
         with pytest.raises(ValueError, match="must include at least one negative/background class"):
@@ -1068,8 +1031,6 @@ class TestIntegrationWithRealModels:
         CPU-only machine.  For Wav2Vec2 (and other raw-audio) models the raw-audio
         path is used instead; on Windows CI the budget is 35 seconds.
         """
-        from podsai_inference import PodsAIInference
-
         # Create a 60-second synthetic WAV of silence.
         sr = 16000
         duration = 60
@@ -1101,8 +1062,8 @@ class TestIntegrationWithRealModels:
 class TestAggregationConfig:
     """Tests for PODS-AI aggregation configuration."""
 
-    @patch("podsai_inference.AutoModelForAudioClassification")
-    @patch("podsai_inference.AutoFeatureExtractor")
+    @patch.object(pi_module, "AutoModelForAudioClassification")
+    @patch.object(pi_module, "AutoFeatureExtractor")
     def test_default_config(
         self,
         mock_extractor_class,
@@ -1133,8 +1094,8 @@ class TestAggregationConfig:
             ("mean_top_k", 3, "mean_top_k"),
         ],
     )
-    @patch("podsai_inference.AutoModelForAudioClassification")
-    @patch("podsai_inference.AutoFeatureExtractor")
+    @patch.object(pi_module, "AutoModelForAudioClassification")
+    @patch.object(pi_module, "AutoFeatureExtractor")
     def test_aggregation_config(
         self,
         mock_extractor_class,
@@ -1146,8 +1107,6 @@ class TestAggregationConfig:
         expected_strategy,
     ):
         """Valid aggregation configurations are stored correctly."""
-        from podsai_inference import PodsAIInference
-
         mock_extractor_class.from_pretrained.return_value = (
             mock_feature_extractor
         )
@@ -1170,8 +1129,6 @@ class TestAggregationConfig:
     )
     def test_invalid_aggregation_strategy(self, strategy):
         """Unsupported strategies are rejected before model loading."""
-        from podsai_inference import PodsAIInference
-
         with pytest.raises(
             ValueError,
             match="Invalid aggregation_strategy",
@@ -1187,8 +1144,6 @@ class TestAggregationConfig:
     )
     def test_invalid_mean_top_k(self, top_k):
         """Top K must be a positive integer."""
-        from podsai_inference import PodsAIInference
-
         with pytest.raises(
             ValueError,
             match="mean_top_k must be a positive integer",
@@ -1213,8 +1168,8 @@ class TestAggregationInference:
             ("mean_top_k", 5, 0.58),
         ],
     )
-    @patch("podsai_inference.AutoModelForAudioClassification")
-    @patch("podsai_inference.AutoFeatureExtractor")
+    @patch.object(pi_module, "AutoModelForAudioClassification")
+    @patch.object(pi_module, "AutoFeatureExtractor")
     def test_predict_aggregation(
         self,
         mock_extractor_class,
@@ -1227,8 +1182,6 @@ class TestAggregationInference:
         expected_confidence,
     ):
         """Verify that predict() uses the selected aggregation strategy."""
-        from podsai_inference import PodsAIInference
-
         mock_extractor_class.from_pretrained.return_value = (
             mock_feature_extractor
         )
@@ -1337,7 +1290,7 @@ class TestAggregationInference:
         expected_humpback_confidence,
     ):
         """Qualification uses class probability; confidence uses call likelihood."""
-        from podsai_inference import aggregate_probability_predictions
+        from models.podsai.podsai_inference import aggregate_probability_predictions
 
         result = aggregate_probability_predictions(
             segment_probs=[
@@ -1424,7 +1377,7 @@ class TestAggregationInference:
             strategy,
         ):
         """Fallback is preserved when no class qualifies."""
-        from podsai_inference import aggregate_probability_predictions
+        from models.podsai.podsai_inference import aggregate_probability_predictions
 
         result = aggregate_probability_predictions(
             segment_probs=[
@@ -1493,7 +1446,7 @@ class TestSelectAggregationSegments:
     def test_select_aggregation_segments(
         self, probabilities, strategy, threshold, top_k, expected
     ):
-        from podsai_inference import select_aggregation_segments
+        from models.podsai.podsai_inference import select_aggregation_segments
 
         result = select_aggregation_segments(
             probabilities=np.asarray(probabilities, dtype=float),
@@ -1505,7 +1458,7 @@ class TestSelectAggregationSegments:
         np.testing.assert_array_equal(result, expected)
 
     def test_unsupported_strategy(self):
-        from podsai_inference import select_aggregation_segments
+        from models.podsai.podsai_inference import select_aggregation_segments
 
         with pytest.raises(
             ValueError,
@@ -1520,7 +1473,7 @@ class TestSelectAggregationSegments:
 
     @pytest.mark.parametrize("top_k", [0, -1])
     def test_invalid_top_k(self, top_k):
-        from podsai_inference import select_aggregation_segments
+        from models.podsai.podsai_inference import select_aggregation_segments
 
         with pytest.raises(
             ValueError,
@@ -1544,7 +1497,7 @@ def _run_split_aggregation(
     require_n=0,
     strict=True,
 ):
-    from podsai_inference import aggregate_probability_predictions
+    from models.podsai.podsai_inference import aggregate_probability_predictions
 
     segment_probs = [
         np.asarray([1.0 - score, score, 0.0])
@@ -1631,7 +1584,7 @@ def test_negative_fallback_confidence_and_short_clip_count_gate():
 @pytest.mark.parametrize("strict", [True, False])
 def test_require_n_does_not_pool_evidence_across_positive_classes(strict):
     """Two different whale classes cannot satisfy a per-class count of two."""
-    from podsai_inference import aggregate_probability_predictions
+    from models.podsai.podsai_inference import aggregate_probability_predictions
 
     result = aggregate_probability_predictions(
         segment_probs=[np.array([0.05, 0.9, 0.05]), np.array([0.05, 0.05, 0.9])],
@@ -1690,8 +1643,8 @@ def test_predict_threshold_precedence_and_local_qualification(
     mock_podsai_model.side_effect = lambda **kwargs: Mock(
         logits=torch.log(probabilities).repeat(kwargs["input_values"].shape[0], 1)
     )
-    with patch("podsai_inference.AutoFeatureExtractor") as extractor, patch(
-        "podsai_inference.AutoModelForAudioClassification"
+    with patch.object(pi_module, "AutoFeatureExtractor") as extractor, patch.object(
+        pi_module, "AutoModelForAudioClassification"
     ) as model_loader:
         extractor.from_pretrained.return_value = mock_feature_extractor
         model_loader.from_pretrained.return_value = mock_podsai_model
@@ -1725,8 +1678,8 @@ def test_predict_per_call_threshold_fallback_with_require_n(
     mock_podsai_model.side_effect = lambda **kwargs: Mock(
         logits=torch.log(probabilities).repeat(kwargs["input_values"].shape[0], 1)
     )
-    with patch("podsai_inference.AutoFeatureExtractor") as extractor, patch(
-        "podsai_inference.AutoModelForAudioClassification"
+    with patch.object(pi_module, "AutoFeatureExtractor") as extractor, patch.object(
+        pi_module, "AutoModelForAudioClassification"
     ) as model_loader:
         extractor.from_pretrained.return_value = mock_feature_extractor
         model_loader.from_pretrained.return_value = mock_podsai_model
@@ -1754,15 +1707,15 @@ def predict_default_segments(mock_feature_extractor, mock_podsai_model, tmp_path
     def predict(segments, **options):
         probabilities = torch.tensor(segments, dtype=torch.float32)
         mock_podsai_model.side_effect = lambda **kwargs: Mock(logits=torch.log(probabilities))
-        with patch("podsai_inference.AutoFeatureExtractor") as extractor, patch(
-            "podsai_inference.AutoModelForAudioClassification"
+        with patch.object(pi_module, "AutoFeatureExtractor") as extractor, patch.object(
+            pi_module, "AutoModelForAudioClassification"
         ) as loader:
             extractor.from_pretrained.return_value = mock_feature_extractor
             loader.from_pretrained.return_value = mock_podsai_model
             model = PodsAIInference("test-model-path", device="cpu", **options)
         audio_path = tmp_path / "default.wav"
         sf.write(audio_path, np.zeros((2 * len(segments) + 1) * 16000), 16000)
-        with patch("podsai_inference.aggregate_probability_predictions") as aggregate:
+        with patch.object(pi_module, "aggregate_probability_predictions") as aggregate:
             result = model.predict(str(audio_path))
         aggregate.assert_not_called()
         return result
@@ -1787,7 +1740,7 @@ def test_default_split_and_disabled_count_are_equivalent(sequence, predict_defau
         probabilities[0 if class_id else 1] = 0.2
         segments.append(probabilities)
     baseline = predict_default_segments(segments)
-    from compare_models import parse_podsai_variant
+    from evaluation.compare_models import parse_podsai_variant
 
     _, split = parse_podsai_variant(
         "test=default,segment_threshold=0.5,aggregation_threshold=0.5"
@@ -1875,7 +1828,7 @@ def test_default_labels_include_accepted_fallback_class(
     assert result["global_prediction"] == {"resident": 1, "transient": 2, "water": 0}[expected_label]
     assert result["global_prediction_label"] == expected_label
     assert result["global_prediction_labels"] == expected_labels
-    from LiveInferenceOrchestrator import build_tags_list
+    from models.podsai.LiveInferenceOrchestrator import build_tags_list
 
     expected_tags = {"water": [], "resident": ["srkw"], "transient": ["transient"]}
     assert build_tags_list(result) == expected_tags[expected_label]
@@ -1893,7 +1846,7 @@ def test_default_event_requirement_is_distinct_from_segment_gate(
     sequence, events, detected, predict_default_segments,
 ):
     """Keep default's two-segment event collapsing, even with a permissive N=1."""
-    from podsai_inference import count_non_adjacent_positive_events
+    from models.podsai.podsai_inference import count_non_adjacent_positive_events
 
     assert count_non_adjacent_positive_events(sequence) == events
     segments = [[0.2, 0.8, 0, 0, 0, 0, 0, 0] if value else
@@ -1916,7 +1869,7 @@ def test_comparison_event_cap_and_segment_gate_are_independent(
     sequence, event_cap, ungated, strict, anywhere, predict_default_segments,
 ):
     """Exercise parsed event caps through real aggregation on a 29-segment clip."""
-    from compare_models import parse_podsai_variant
+    from evaluation.compare_models import parse_podsai_variant
 
     _, options = parse_podsai_variant(
         f"events=default,min_num_positive_calls_threshold={event_cap},"

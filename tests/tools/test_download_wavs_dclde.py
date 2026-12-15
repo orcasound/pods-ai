@@ -122,11 +122,11 @@ def test_shared_root_skips_cleanup_when_testing_manifest_unavailable(
     original_cwd = Path.cwd()
     try:
         os.chdir(tmp_path)
-        with patch("download_wavs.process_csv") as mock_process_csv, \
-                patch("download_wavs.process_testing_csv") as mock_process_testing_csv, \
-                patch("download_wavs.process_dclde_csv") as mock_process_dclde_csv, \
-                patch("download_wavs.validate_no_overlaps"), \
-                patch("download_wavs.validate_aligned_entries"):
+        with patch("tools.download_wavs.process_csv") as mock_process_csv, \
+                patch("tools.download_wavs.process_testing_csv") as mock_process_testing_csv, \
+                patch("tools.download_wavs.process_dclde_csv") as mock_process_dclde_csv, \
+                patch("tools.download_wavs.validate_no_overlaps"), \
+                patch("tools.download_wavs.validate_aligned_entries"):
             run_download_wavs(dclde_csv_path=dclde_csv)
     finally:
         os.chdir(original_cwd)

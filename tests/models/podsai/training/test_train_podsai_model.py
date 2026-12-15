@@ -70,8 +70,8 @@ def _import_stubbed_train_module(monkeypatch):
     monkeypatch.setitem(sys.modules, "transformers", fake_transformers)
     monkeypatch.setitem(sys.modules, "evaluate", fake_evaluate)
     monkeypatch.setitem(sys.modules, "torch", fake_torch)
-    sys.modules.pop("train_podsai_model", None)
-    return importlib.import_module("train_podsai_model")
+    sys.modules.pop("models.podsai.training.train_podsai_model", None)
+    return importlib.import_module("models.podsai.training.train_podsai_model")
 
 
 class _FakeMetric:

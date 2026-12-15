@@ -581,7 +581,7 @@ def _get_corrected_detection_timestamp(node_name: str, detection_timestamp: date
         return detection_timestamp
 
     # Prior to the current epoch, detection timestamps were wrong and need to be corrected.
-    from audio_utils import get_cached_folders
+    from lib.audio_utils import get_cached_folders
 
     folder_prefix = f"{node_name}/hls/"
     folders = get_cached_folders("audio-orcasound-net", prefix=folder_prefix)
@@ -932,7 +932,7 @@ def download_testing_sample(row: CSVRow, output_root: Path, cache_root: Path | N
 
 
 def download_testing_file(expected_path: Path, output_root: Path, cache_root: Path | None = None):
-    from add_samples import parse_node_and_timestamp_from_filename
+    from models.podsai.training.add_samples import parse_node_and_timestamp_from_filename
 
     node_name, timestamp_pst = parse_node_and_timestamp_from_filename(expected_path)
     audio_start = parse_timestamp_pacific(timestamp_pst)
@@ -952,7 +952,7 @@ def download_testing_file(expected_path: Path, output_root: Path, cache_root: Pa
     print(f"  Downloading {TESTING_WINDOW_SECONDS}-second audio from {timestamp_pst}...")
 
     with TemporaryDirectory() as tmp_dir:
-        from audio_utils import download_audio_from_start_utc
+        from lib.audio_utils import download_audio_from_start_utc
 
         wav_path = download_audio_from_start_utc(
             node_name=node_name,
@@ -1019,7 +1019,7 @@ def download_dclde_sample(
         raise ValueError("DCLDE manifest row has an empty URI")
 
     with TemporaryDirectory() as tmp_dir:
-        from audio_utils import download_from_url
+        from lib.audio_utils import download_from_url
 
         download_from_url(row.uri, tmp_dir)
         downloaded_path = Path(tmp_dir) / os.path.basename(row.uri.split("?", 1)[0])

@@ -77,7 +77,7 @@ def _make_sample(
     description="J pod calls",
     notes="tp_human_only",
 ):
-    from generate_embeddings import TestSample
+    from evaluation.generate_embeddings import TestSample
     return TestSample(
         row_index=row_index,
         category=category,
@@ -124,7 +124,7 @@ class TestLoadTestSamples:
 
     def test_loads_all_rows(self, tmp_path):
         """load_test_samples returns one TestSample per CSV row."""
-        from generate_embeddings import load_test_samples
+        from evaluation.generate_embeddings import load_test_samples
 
         csv_path = _write_testing_csv(tmp_path / "testing.csv", _make_rows())
         samples = load_test_samples(csv_path)
@@ -133,7 +133,7 @@ class TestLoadTestSamples:
 
     def test_maps_fields_correctly(self, tmp_path):
         """load_test_samples maps CSV columns to TestSample attributes."""
-        from generate_embeddings import load_test_samples
+        from evaluation.generate_embeddings import load_test_samples
 
         csv_path = _write_testing_csv(tmp_path / "testing.csv", _make_rows())
         samples = load_test_samples(csv_path)
@@ -149,7 +149,7 @@ class TestLoadTestSamples:
 
     def test_row_index_increments(self, tmp_path):
         """load_test_samples assigns sequential row_index values."""
-        from generate_embeddings import load_test_samples
+        from evaluation.generate_embeddings import load_test_samples
 
         csv_path = _write_testing_csv(tmp_path / "testing.csv", _make_rows())
         samples = load_test_samples(csv_path)
@@ -158,7 +158,7 @@ class TestLoadTestSamples:
 
     def test_max_samples_limits_results(self, tmp_path):
         """load_test_samples stops after max_samples rows."""
-        from generate_embeddings import load_test_samples
+        from evaluation.generate_embeddings import load_test_samples
 
         csv_path = _write_testing_csv(tmp_path / "testing.csv", _make_rows())
         samples = load_test_samples(csv_path, max_samples=2)
@@ -167,7 +167,7 @@ class TestLoadTestSamples:
 
     def test_category_filter_returns_matching_rows(self, tmp_path):
         """load_test_samples returns only rows matching category_filter."""
-        from generate_embeddings import load_test_samples
+        from evaluation.generate_embeddings import load_test_samples
 
         csv_path = _write_testing_csv(tmp_path / "testing.csv", _make_rows())
         samples = load_test_samples(csv_path, category_filter="humpback")
@@ -177,7 +177,7 @@ class TestLoadTestSamples:
 
     def test_category_filter_no_match_returns_empty(self, tmp_path):
         """load_test_samples returns [] when no rows match category_filter."""
-        from generate_embeddings import load_test_samples
+        from evaluation.generate_embeddings import load_test_samples
 
         csv_path = _write_testing_csv(tmp_path / "testing.csv", _make_rows())
         samples = load_test_samples(csv_path, category_filter="transient")
@@ -186,7 +186,7 @@ class TestLoadTestSamples:
 
     def test_category_filter_combined_with_max_samples(self, tmp_path):
         """load_test_samples respects both max_samples and category_filter."""
-        from generate_embeddings import load_test_samples
+        from evaluation.generate_embeddings import load_test_samples
 
         rows = [
             {
@@ -209,7 +209,7 @@ class TestLoadTestSamples:
 
     def test_empty_csv_returns_empty_list(self, tmp_path):
         """load_test_samples returns [] for a CSV with only a header row."""
-        from generate_embeddings import load_test_samples
+        from evaluation.generate_embeddings import load_test_samples
 
         csv_path = _write_testing_csv(tmp_path / "testing.csv", [])
         samples = load_test_samples(csv_path)
@@ -226,7 +226,7 @@ class TestFindWavFile:
 
     def test_returns_path_when_file_exists(self, tmp_path):
         """find_wav_file returns the expected Path when the WAV file exists."""
-        from generate_embeddings import find_wav_file
+        from evaluation.generate_embeddings import find_wav_file
 
         sample = _make_sample(
             category="resident",
@@ -245,7 +245,7 @@ class TestFindWavFile:
 
     def test_returns_none_when_file_missing(self, tmp_path):
         """find_wav_file returns None when the WAV file does not exist."""
-        from generate_embeddings import find_wav_file
+        from evaluation.generate_embeddings import find_wav_file
 
         sample = _make_sample()
         result = find_wav_file(sample, tmp_path / "wav")
@@ -254,7 +254,7 @@ class TestFindWavFile:
 
     def test_replaces_underscores_in_node_name(self, tmp_path):
         """find_wav_file converts underscores to hyphens in the node-name part."""
-        from generate_embeddings import find_wav_file
+        from evaluation.generate_embeddings import find_wav_file
 
         sample = _make_sample(
             category="humpback",
@@ -273,7 +273,7 @@ class TestFindWavFile:
 
     def test_category_used_as_subdirectory(self, tmp_path):
         """find_wav_file places the file under <wav_dir>/<category>/."""
-        from generate_embeddings import find_wav_file
+        from evaluation.generate_embeddings import find_wav_file
 
         sample = _make_sample(
             category="transient",
@@ -300,7 +300,7 @@ class TestAsTensor:
 
     def test_returns_last_hidden_state_if_present(self):
         """_as_tensor returns .last_hidden_state when present."""
-        from generate_embeddings import _as_tensor
+        from evaluation.generate_embeddings import _as_tensor
 
         sentinel = object()
         # spec=['last_hidden_state'] ensures only that attribute exists on the mock.
@@ -312,7 +312,7 @@ class TestAsTensor:
 
     def test_returns_last_hidden_states_entry_if_no_last_hidden_state(self):
         """_as_tensor returns hidden_states[-1] when last_hidden_state absent."""
-        from generate_embeddings import _as_tensor
+        from evaluation.generate_embeddings import _as_tensor
 
         sentinel = object()
         value = MagicMock(spec=[])
@@ -323,7 +323,7 @@ class TestAsTensor:
 
     def test_returns_first_element_of_tuple(self):
         """_as_tensor returns index-0 element for tuples."""
-        from generate_embeddings import _as_tensor
+        from evaluation.generate_embeddings import _as_tensor
 
         sentinel = object()
         result = _as_tensor((sentinel, object()))
@@ -331,7 +331,7 @@ class TestAsTensor:
 
     def test_returns_first_element_of_list(self):
         """_as_tensor returns index-0 element for lists."""
-        from generate_embeddings import _as_tensor
+        from evaluation.generate_embeddings import _as_tensor
 
         sentinel = object()
         result = _as_tensor([sentinel, object()])
@@ -339,27 +339,27 @@ class TestAsTensor:
 
     def test_passthrough_for_plain_value(self):
         """_as_tensor returns the value unchanged when no known attribute is found."""
-        from generate_embeddings import _as_tensor
+        from evaluation.generate_embeddings import _as_tensor
 
         value = 42
         assert _as_tensor(value) == 42
 
     def test_returns_none_passthrough(self):
         """_as_tensor returns None unchanged."""
-        from generate_embeddings import _as_tensor
+        from evaluation.generate_embeddings import _as_tensor
 
         assert _as_tensor(None) is None
 
     def test_empty_tuple_returns_empty_tuple(self):
         """_as_tensor passes through an empty tuple (falsy container)."""
-        from generate_embeddings import _as_tensor
+        from evaluation.generate_embeddings import _as_tensor
 
         result = _as_tensor(())
         assert result == ()
 
     def test_empty_list_returns_empty_list(self):
         """_as_tensor passes through an empty list (falsy container)."""
-        from generate_embeddings import _as_tensor
+        from evaluation.generate_embeddings import _as_tensor
 
         result = _as_tensor([])
         assert result == []
@@ -374,7 +374,7 @@ class TestCaptureAstEmbeddings:
 
     def test_raises_value_error_when_ast_module_missing(self):
         """capture_ast_embeddings raises ValueError when AST module is absent."""
-        from generate_embeddings import capture_ast_embeddings
+        from evaluation.generate_embeddings import capture_ast_embeddings
 
         mock_model = MagicMock()
         # model.model exists but has no audio_spectrogram_transformer.
@@ -385,7 +385,7 @@ class TestCaptureAstEmbeddings:
 
     def test_raises_value_error_when_model_attribute_missing(self):
         """capture_ast_embeddings raises ValueError when model has no .model attr."""
-        from generate_embeddings import capture_ast_embeddings
+        from evaluation.generate_embeddings import capture_ast_embeddings
 
         mock_model = MagicMock(spec=[])  # No 'model' attribute.
 
@@ -394,7 +394,7 @@ class TestCaptureAstEmbeddings:
 
     def test_returns_list_and_handle(self):
         """capture_ast_embeddings returns (embeddings_list, handle)."""
-        from generate_embeddings import capture_ast_embeddings
+        from evaluation.generate_embeddings import capture_ast_embeddings
 
         mock_handle = MagicMock()
         mock_ast = MagicMock()
@@ -412,7 +412,7 @@ class TestCaptureAstEmbeddings:
     def test_hook_collects_2d_tensor(self):
         """The registered hook collects 2-D tensors into embeddings."""
         import torch
-        from generate_embeddings import capture_ast_embeddings
+        from evaluation.generate_embeddings import capture_ast_embeddings
 
         captured_hook = None
 
@@ -439,7 +439,7 @@ class TestCaptureAstEmbeddings:
     def test_hook_squeezes_3d_tensor_to_cls_token(self):
         """The hook extracts the CLS token (index 0) from 3-D tensors."""
         import torch
-        from generate_embeddings import capture_ast_embeddings
+        from evaluation.generate_embeddings import capture_ast_embeddings
 
         captured_hook = None
 
@@ -469,7 +469,7 @@ class TestCaptureAstEmbeddings:
     def test_hook_ignores_non_2d_non_3d_tensor(self):
         """The hook does nothing for tensors that are neither 2-D nor 3-D."""
         import torch
-        from generate_embeddings import capture_ast_embeddings
+        from evaluation.generate_embeddings import capture_ast_embeddings
 
         captured_hook = None
 
@@ -502,7 +502,7 @@ class TestWriteEmbeddingRows:
 
     def test_returns_zero_for_empty_embeddings(self, tmp_path):
         """write_embedding_rows returns 0 when inference_result has no embeddings."""
-        from generate_embeddings import write_embedding_rows
+        from evaluation.generate_embeddings import write_embedding_rows
 
         sample = _make_sample()
         wav_path = tmp_path / "resident" / "rpi-orcasound-lab_2023_08_18_00_59_53_PST.wav"
@@ -515,7 +515,7 @@ class TestWriteEmbeddingRows:
 
     def test_creates_csv_with_header_on_first_write(self, tmp_path):
         """write_embedding_rows creates a new CSV with the correct header."""
-        from generate_embeddings import write_embedding_rows, EMBEDDING_CSV_BASE_FIELDS
+        from evaluation.generate_embeddings import write_embedding_rows, EMBEDDING_CSV_BASE_FIELDS
 
         out_csv = tmp_path / "embeddings.csv"
         sample = _make_sample()
@@ -539,7 +539,7 @@ class TestWriteEmbeddingRows:
 
     def test_writes_correct_base_field_values(self, tmp_path):
         """write_embedding_rows writes correct metadata in each row."""
-        from generate_embeddings import write_embedding_rows
+        from evaluation.generate_embeddings import write_embedding_rows
 
         out_csv = tmp_path / "embeddings.csv"
         sample = _make_sample(
@@ -590,7 +590,7 @@ class TestWriteEmbeddingRows:
 
     def test_writes_embedding_values_as_floats(self, tmp_path):
         """write_embedding_rows stores each embedding dimension as a float column."""
-        from generate_embeddings import write_embedding_rows
+        from evaluation.generate_embeddings import write_embedding_rows
 
         out_csv = tmp_path / "embeddings.csv"
         sample = _make_sample()
@@ -608,7 +608,7 @@ class TestWriteEmbeddingRows:
 
     def test_multiple_embeddings_produce_multiple_rows(self, tmp_path):
         """write_embedding_rows writes one row per embedding."""
-        from generate_embeddings import write_embedding_rows
+        from evaluation.generate_embeddings import write_embedding_rows
 
         out_csv = tmp_path / "embeddings.csv"
         sample = _make_sample()
@@ -634,7 +634,7 @@ class TestWriteEmbeddingRows:
 
     def test_start_time_computed_from_hop_duration(self, tmp_path):
         """write_embedding_rows computes start_time_seconds = index * hop_duration."""
-        from generate_embeddings import write_embedding_rows
+        from evaluation.generate_embeddings import write_embedding_rows
 
         out_csv = tmp_path / "embeddings.csv"
         sample = _make_sample()
@@ -658,7 +658,7 @@ class TestWriteEmbeddingRows:
 
     def test_appends_to_existing_csv_without_duplicate_header(self, tmp_path):
         """write_embedding_rows appends rows to an existing CSV (no second header)."""
-        from generate_embeddings import write_embedding_rows
+        from evaluation.generate_embeddings import write_embedding_rows
 
         out_csv = tmp_path / "embeddings.csv"
         sample = _make_sample()
@@ -678,7 +678,7 @@ class TestWriteEmbeddingRows:
 
     def test_ground_truth_label_taken_from_wav_parent_dir(self, tmp_path):
         """write_embedding_rows sets ground_truth_label to wav_path.parent.name."""
-        from generate_embeddings import write_embedding_rows
+        from evaluation.generate_embeddings import write_embedding_rows
 
         out_csv = tmp_path / "embeddings.csv"
         sample = _make_sample(category="resident")
@@ -694,7 +694,7 @@ class TestWriteEmbeddingRows:
 
     def test_missing_local_predictions_uses_empty_string(self, tmp_path):
         """write_embedding_rows uses '' for predicted_class_id when local_predictions is short."""
-        from generate_embeddings import write_embedding_rows
+        from evaluation.generate_embeddings import write_embedding_rows
 
         out_csv = tmp_path / "embeddings.csv"
         sample = _make_sample()
@@ -716,7 +716,7 @@ class TestWriteEmbeddingRows:
 
     def test_returns_embedding_count(self, tmp_path):
         """write_embedding_rows returns the number of embeddings written."""
-        from generate_embeddings import write_embedding_rows
+        from evaluation.generate_embeddings import write_embedding_rows
 
         out_csv = tmp_path / "embeddings.csv"
         sample = _make_sample()
@@ -731,7 +731,7 @@ class TestWriteEmbeddingRows:
 
     def test_creates_parent_directory_if_missing(self, tmp_path):
         """write_embedding_rows creates missing parent directories for the CSV."""
-        from generate_embeddings import write_embedding_rows
+        from evaluation.generate_embeddings import write_embedding_rows
 
         out_csv = tmp_path / "deep" / "nested" / "dir" / "embeddings.csv"
         sample = _make_sample()
@@ -776,7 +776,7 @@ class TestRunAstInference:
 
     def test_returns_expected_keys(self):
         """run_ast_inference returns a dict with all expected keys."""
-        from generate_embeddings import run_ast_inference
+        from evaluation.generate_embeddings import run_ast_inference
 
         model = self._make_model_with_ast()
         result = run_ast_inference(model, "/fake/path.wav")
@@ -795,7 +795,7 @@ class TestRunAstInference:
 
     def test_resolves_integer_predictions_via_id2label(self):
         """run_ast_inference converts integer local_predictions to label strings."""
-        from generate_embeddings import run_ast_inference
+        from evaluation.generate_embeddings import run_ast_inference
 
         model = self._make_model_with_ast(
             predict_return={
@@ -816,7 +816,7 @@ class TestRunAstInference:
 
     def test_string_predictions_passed_through_unchanged(self):
         """run_ast_inference passes through string local_predictions directly."""
-        from generate_embeddings import run_ast_inference
+        from evaluation.generate_embeddings import run_ast_inference
 
         model = self._make_model_with_ast(
             predict_return={
@@ -835,7 +835,7 @@ class TestRunAstInference:
 
     def test_unknown_integer_prediction_uses_str_fallback(self):
         """run_ast_inference falls back to str(id) for unknown prediction integers."""
-        from generate_embeddings import run_ast_inference
+        from evaluation.generate_embeddings import run_ast_inference
 
         model = self._make_model_with_ast(
             predict_return={
@@ -855,7 +855,7 @@ class TestRunAstInference:
 
     def test_handle_removed_after_predict(self):
         """run_ast_inference removes the forward hook even after predict succeeds."""
-        from generate_embeddings import run_ast_inference
+        from evaluation.generate_embeddings import run_ast_inference
 
         mock_handle = MagicMock()
         mock_ast = MagicMock()
@@ -877,7 +877,7 @@ class TestRunAstInference:
 
     def test_handle_removed_even_if_predict_raises(self):
         """run_ast_inference removes the hook in a finally block on predict error."""
-        from generate_embeddings import run_ast_inference
+        from evaluation.generate_embeddings import run_ast_inference
 
         mock_handle = MagicMock()
         mock_ast = MagicMock()
@@ -894,7 +894,7 @@ class TestRunAstInference:
 
     def test_uses_default_hop_and_segment_duration_when_absent(self):
         """run_ast_inference uses 2.0s hop and 3.0s segment when predict omits them."""
-        from generate_embeddings import run_ast_inference
+        from evaluation.generate_embeddings import run_ast_inference
 
         model = self._make_model_with_ast(
             predict_return={
@@ -913,7 +913,7 @@ class TestRunAstInference:
 
     def test_ast_embeddings_list_returned(self):
         """run_ast_inference returns ast_embeddings as a list."""
-        from generate_embeddings import run_ast_inference
+        from evaluation.generate_embeddings import run_ast_inference
 
         model = self._make_model_with_ast()
         result = run_ast_inference(model, "/fake/path.wav")

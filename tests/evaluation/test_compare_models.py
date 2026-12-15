@@ -165,7 +165,7 @@ def test_main_loads_custom_model_from_cli(tmp_path):
         "--max-samples", "1",
     ]
     with patch.object(sys, "argv", args), \
-         patch("models.model_inference.get_model_inference", return_value=type("Model", (), {"predict": lambda self, _: {}})()) as load_model, \
+         patch("evaluation.compare_models.get_model_inference", return_value=type("Model", (), {"predict": lambda self, _: {}})()) as load_model, \
          patch("evaluation.compare_models.evaluate_model", return_value=ModelResult("custom")):
         assert main() == 0
     load_model.assert_called_once_with(
@@ -189,7 +189,7 @@ def test_main_expands_tilde_custom_model_path(tmp_path, monkeypatch):
     ]
     model = type("Model", (), {"predict": lambda self, _: {}})()
     with patch.object(sys, "argv", args), \
-         patch("models.model_inference.get_model_inference", return_value=model) as load_model, \
+         patch("evaluation.compare_models.get_model_inference", return_value=model) as load_model, \
          patch("evaluation.compare_models.evaluate_model", return_value=ModelResult("custom")):
         assert main() == 0
     load_model.assert_called_once_with(
@@ -210,7 +210,7 @@ def test_main_forwards_custom_model_revision(tmp_path):
     ]
     model = type("Model", (), {"predict": lambda self, _: {}})()
     with patch.object(sys, "argv", args), \
-         patch("models.model_inference.get_model_inference", return_value=model) as load_model, \
+         patch("evaluation.compare_models.get_model_inference", return_value=model) as load_model, \
          patch("evaluation.compare_models.evaluate_model", return_value=ModelResult("custom")):
         assert main() == 0
     load_model.assert_called_once_with(
@@ -230,7 +230,7 @@ def test_main_forwards_orcahello_model_revision(tmp_path):
         "--orcahello-model-revision", revision, "--max-samples", "1",
     ]
     with patch.object(sys, "argv", args), \
-         patch("models.model_inference.get_model_inference", return_value=object()) as load_model, \
+         patch("evaluation.compare_models.get_model_inference", return_value=object()) as load_model, \
          patch("evaluation.compare_models.evaluate_model", return_value=ModelResult("orcahello")) as evaluate:
         assert main() == 0
 
@@ -269,7 +269,7 @@ def test_main_loads_onnx_from_model_path_options(tmp_path, model_name, path_opti
     ]
     model = type("Model", (), {"predict": lambda self, _: {}})()
     with patch.object(sys, "argv", args), \
-         patch("models.model_inference.get_model_inference", return_value=model) as load_model, \
+         patch("evaluation.compare_models.get_model_inference", return_value=model) as load_model, \
          patch("evaluation.compare_models.evaluate_model", return_value=ModelResult(display_name)) as evaluate:
         assert main() == 0
 
@@ -299,7 +299,7 @@ def test_main_rejects_missing_explicit_onnx_model(tmp_path, capsys):
         "--max-samples", "1",
     ]
     with patch.object(sys, "argv", args), \
-         patch("models.model_inference.get_model_inference") as load_model:
+         patch("evaluation.compare_models.get_model_inference") as load_model:
         assert main() == 1
 
     load_model.assert_not_called()
@@ -877,7 +877,7 @@ class TestMainCLI:
             "--models", f"{model},{model}",
         ]
         with patch.object(sys, "argv", test_args), \
-             patch("models.model_inference.get_model_inference") as load_model:
+             patch("evaluation.compare_models.get_model_inference") as load_model:
             assert main() == 1
 
         assert f"{model} may be listed only once in --models" in capsys.readouterr().err
@@ -896,7 +896,7 @@ class TestMainCLI:
             "--custom-model-path", str(tmp_path / "missing-model"),
         ]
         with patch.object(sys, "argv", test_args), \
-             patch("models.model_inference.get_model_inference") as load_model:
+             patch("evaluation.compare_models.get_model_inference") as load_model:
             assert main() == 1
         load_model.assert_not_called()
 
@@ -912,7 +912,7 @@ class TestMainCLI:
             "--models", "custom",
         ]
         with patch.object(sys, "argv", test_args), \
-             patch("models.model_inference.get_model_inference") as load_model:
+             patch("evaluation.compare_models.get_model_inference") as load_model:
             assert main() == 1
         load_model.assert_not_called()
         assert "--custom-model-path" in capsys.readouterr().err
@@ -931,7 +931,7 @@ class TestMainCLI:
         ]
         custom_model = type("Model", (), {"predict": lambda self, _: {}})()
         with patch.object(sys, "argv", test_args), \
-             patch("models.model_inference.get_model_inference", return_value=custom_model), \
+             patch("evaluation.compare_models.get_model_inference", return_value=custom_model), \
              patch("evaluation.compare_models.evaluate_model", return_value=ModelResult("custom")) as evaluate:
             assert main() == 0
         assert evaluate.call_args.kwargs["result_model_type"] == "custom"
@@ -950,7 +950,7 @@ class TestMainCLI:
         ]
         with patch.object(sys, "argv", test_args), \
              patch(
-                 "models.model_inference.get_model_inference",
+                 "evaluation.compare_models.get_model_inference",
                  side_effect=RuntimeError("repository not found"),
              ):
             assert main() == 1
@@ -977,7 +977,7 @@ class TestMainCLI:
             "--max-samples", "1",
         ]
         with patch.object(sys, "argv", test_args):
-            with patch("models.model_inference.get_model_inference", return_value=object()):
+            with patch("evaluation.compare_models.get_model_inference", return_value=object()):
                 with patch("evaluation.compare_models.run_inference", return_value=mock_result) as mock_infer:
                     result = main()
 
@@ -1002,7 +1002,7 @@ class TestMainCLI:
             "--max-samples", "1",
         ]
         with patch.object(sys, "argv", test_args):
-            with patch("models.model_inference.get_model_inference", return_value=object()):
+            with patch("evaluation.compare_models.get_model_inference", return_value=object()):
                 with patch("evaluation.compare_models.run_inference", return_value=mock_result):
                     result = main()
 
@@ -1025,7 +1025,7 @@ class TestMainCLI:
             "--max-samples", "1",
         ]
         with patch.object(sys, "argv", test_args):
-            with patch("models.model_inference.get_model_inference", return_value=object()):
+            with patch("evaluation.compare_models.get_model_inference", return_value=object()):
                 with patch("evaluation.compare_models.evaluate_model", side_effect=lambda **kwargs: ModelResult(
                     model_type=kwargs["model_type"],
                     total=1,
@@ -1056,7 +1056,7 @@ class TestMainCLI:
             "--max-samples", "2",
         ]
         with patch.object(sys, "argv", test_args):
-            with patch("models.model_inference.get_model_inference", return_value=preloaded_model) as mock_get_model:
+            with patch("evaluation.compare_models.get_model_inference", return_value=preloaded_model) as mock_get_model:
                 with patch("evaluation.compare_models.run_inference", return_value=mock_result) as mock_infer:
                     result = main()
 
@@ -1084,7 +1084,7 @@ class TestMainCLI:
             "--podsai-model-path", "./model",
         ]
         with patch.object(sys, "argv", test_args):
-            with patch("models.model_inference.get_model_inference", return_value=object()):
+            with patch("evaluation.compare_models.get_model_inference", return_value=object()):
                 with patch("evaluation.compare_models.run_inference", return_value=mock_result):
                     result = main()
         assert result == 0
@@ -1120,7 +1120,7 @@ class TestMainCLI:
             "--max-samples", "2",
         ]
         with patch.object(sys, "argv", test_args):
-            with patch("models.model_inference.get_model_inference", return_value=object()):
+            with patch("evaluation.compare_models.get_model_inference", return_value=object()):
                 with patch("evaluation.compare_models.run_inference", return_value=mock_result) as mock_infer:
                     result = main()
                     # Should only call inference twice (max 2 samples)
@@ -1161,7 +1161,7 @@ class TestMainCLI:
             "--category", "resident",
         ]
         with patch.object(sys, "argv", test_args):
-            with patch("models.model_inference.get_model_inference", return_value=object()):
+            with patch("evaluation.compare_models.get_model_inference", return_value=object()):
                 with patch("evaluation.compare_models.run_inference", return_value=mock_result) as mock_infer:
                     result = main()
                     # Only the one resident sample should be evaluated.
@@ -1237,7 +1237,7 @@ class TestMainCLI:
 
         with patch.object(sys, "argv", test_args), \
             patch(
-                "models.model_inference.get_model_inference",
+                "evaluation.compare_models.get_model_inference",
                 return_value=model,
             ) as load_model, \
             patch(
@@ -1285,7 +1285,7 @@ class TestMainCLI:
 
         with patch.object(sys, "argv", test_args), \
             patch(
-                "models.model_inference.get_model_inference",
+                "evaluation.compare_models.get_model_inference",
                 return_value=model,
             ) as load_model, \
             patch(
@@ -1378,7 +1378,7 @@ class TestMainCLI:
 
         with patch.object(sys, "argv", test_args), \
             patch(
-                "models.model_inference.get_model_inference",
+                "evaluation.compare_models.get_model_inference",
                 return_value=model,
             ) as load_model, \
             patch(
@@ -1471,7 +1471,7 @@ class TestMainCLI:
 
         with patch.object(sys, "argv", test_args), \
             patch(
-                "models.model_inference.get_model_inference",
+                "evaluation.compare_models.get_model_inference",
                 return_value=model,
             ) as load_model, \
             patch(
@@ -1528,7 +1528,7 @@ class TestMainCLI:
 
         with patch.object(sys, "argv", test_args), \
             patch(
-                "models.model_inference.get_model_inference",
+                "evaluation.compare_models.get_model_inference",
                 side_effect=models,
             ) as load_model, \
             patch(
@@ -1719,7 +1719,7 @@ class TestMainCLI:
 
         with patch.object(sys, "argv", test_args), \
             patch(
-                "models.model_inference.get_model_inference"
+                "evaluation.compare_models.get_model_inference"
             ) as load_model:
 
             assert main() == 1
@@ -1977,7 +1977,7 @@ def test_main_logs_dataset_version_and_tag(tmp_path, capsys):
     ]
 
     with patch.object(sys, "argv", args), \
-        patch("models.model_inference.get_model_inference", return_value=object()), \
+        patch("evaluation.compare_models.get_model_inference", return_value=object()), \
         patch("evaluation.compare_models.evaluate_model", return_value=ModelResult("podsai")):
         assert main() == 0
 
@@ -2011,7 +2011,7 @@ def test_main_rejects_sidecar_with_extra_field_before_loading_model(tmp_path, ca
 
     with (
         patch.object(sys, "argv", args),
-        patch("models.model_inference.get_model_inference") as load_model,
+        patch("evaluation.compare_models.get_model_inference") as load_model,
     ):
         assert main() == 1
 
@@ -2028,7 +2028,7 @@ def test_main_legacy_dataset_reports_unversioned_without_failing(tmp_path, capsy
     args = ["compare_models.py", "--wav-dir", str(wav_dir), "--models", "podsai"]
 
     with patch.object(sys, "argv", args), \
-        patch("models.model_inference.get_model_inference", return_value=object()), \
+        patch("evaluation.compare_models.get_model_inference", return_value=object()), \
         patch("evaluation.compare_models.evaluate_model", return_value=ModelResult("podsai")):
         assert main() == 0
 
@@ -2050,8 +2050,8 @@ def test_custom_wav_dir_loads_default_metadata_sidecar(tmp_path, capsys):
 
     with (
         patch.object(sys, "argv", args),
-        patch("models.model_inference.get_model_inference", return_value=object()),
-        patch("evaluation.evaluate_model", return_value=ModelResult("podsai")),
+        patch("evaluation.compare_models.get_model_inference", return_value=object()),
+        patch("evaluation.compare_models.evaluate_model", return_value=ModelResult("podsai")),
     ):
         assert main() == 0
 
@@ -2069,7 +2069,7 @@ def test_custom_wav_dir_does_not_inherit_repository_head_tag(tmp_path, capsys):
     args = ["compare_models.py", "--wav-dir", str(wav_dir), "--models", "podsai"]
 
     with patch.object(sys, "argv", args), \
-        patch("models.model_inference.get_model_inference", return_value=object()), \
+        patch("evaluation.compare_models.get_model_inference", return_value=object()), \
         patch("evaluation.compare_models.evaluate_model", return_value=ModelResult("podsai")), \
         patch("evaluation.testing_dataset.subprocess.run") as git_run:
         assert main() == 0
@@ -2092,7 +2092,7 @@ def test_external_default_wav_dir_does_not_inherit_repository_head_tag(
 
     with (
         patch.object(sys, "argv", args),
-        patch("models.model_inference.get_model_inference", return_value=object()),
+        patch("evaluation.compare_models.get_model_inference", return_value=object()),
         patch("evaluation.compare_models.evaluate_model", return_value=ModelResult("podsai")),
         patch("evaluation.testing_dataset.subprocess.run") as git_run,
     ):
@@ -2142,7 +2142,7 @@ def test_external_cwd_loads_default_metadata_from_repo(
 
     with (
         patch.object(sys, "argv", args),
-        patch("models.model_inference.get_model_inference", return_value=object()),
+        patch("evaluation.compare_models.get_model_inference", return_value=object()),
         patch("evaluation.compare_models.evaluate_model", return_value=ModelResult("podsai")),
     ):
         assert main() == 0
@@ -2191,7 +2191,7 @@ def test_explicit_relative_metadata_paths_remain_cwd_relative(
 
     with (
         patch.object(sys, "argv", args),
-        patch("models.model_inference.get_model_inference", return_value=object()),
+        patch("evaluation.compare_models.get_model_inference", return_value=object()),
         patch("evaluation.compare_models.evaluate_model", return_value=ModelResult("podsai")),
     ):
         assert main() == 0

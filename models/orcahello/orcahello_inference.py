@@ -14,7 +14,7 @@ use with:
     git submodule update --init external/orcahello
 
 Usage:
-    from orcahello_inference import OrcaHelloSRKWInference
+    from models.orcahello.orcahello_inference import OrcaHelloSRKWInference
 
     model = OrcaHelloSRKWInference("orcasound/orcahello-srkw-detector-v1")
     result = model.predict("sample.wav")
@@ -30,7 +30,7 @@ from models.model_inference import ModelInference
 
 # Path to the orcahello submodule's model package.
 _ORCAHELLO_SRC = (
-    Path(__file__).parents[1] / "external" / "orcahello" / "InferenceSystem" / "src"
+    Path(__file__).parents[2] / "external" / "orcahello" / "InferenceSystem" / "src"
 )
 
 # Cached tuple of (OrcaHelloSRKWDetectorV1, DetectorInferenceConfig) from submodule.

@@ -9,11 +9,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Optional
 
-from model_inference import get_model_inference
+from models.model_inference import get_model_inference
 
 
 PODSAI_MODEL_ID = "davethaler/whale-call-detector"
-from model_revisions import LATEST_PODSAI_MODEL_REVISION
+from models.podsai.model_revisions import LATEST_PODSAI_MODEL_REVISION
 
 EMBEDDING_CSV_BASE_FIELDS = [
     "manifest_row_index",

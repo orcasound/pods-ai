@@ -70,7 +70,7 @@ def build_tags_list(
     Returns:
         Ordered, duplicate-free event tags.
     """
-    from LiveInferenceOrchestrator import is_positive_label
+    from models.podsai.LiveInferenceOrchestrator import is_positive_label
 
     effective_negative_labels = (
         negative_labels if negative_labels is not None else NEGATIVE_LABELS
@@ -358,7 +358,7 @@ def run_inference(wav_path: str, model_type: str = "podsai",
         global_prediction_label = result.get("global_prediction_label", "")
         global_prediction_labels = result.get("global_prediction_labels")
         if global_prediction_labels is None:
-            from LiveInferenceOrchestrator import is_positive_label
+            from models.podsai.LiveInferenceOrchestrator import is_positive_label
 
             global_prediction_labels = (
                 [global_prediction_label]

@@ -56,7 +56,7 @@ class TestDownloadTestingSample:
                 return str(wav_path)
 
             with patch(
-                "audio_utils.download_audio_from_start_utc",
+                "lib.audio_utils.download_audio_from_start_utc",
                 side_effect=_fake_download_audio_from_start_utc,
             ) as mock_download:
                 download_testing_sample(row, output_root)
@@ -69,8 +69,8 @@ class TestDownloadTestingSample:
             )
             expected = output_root / "resident" / "rpi-andrews-bay_2025_01_01_00_00_02_PST.wav"
             assert expected.exists()
-            assert download_wavs._has_audio_start_marker(
-                expected, download_wavs.parse_timestamp_pacific("2025_01_01_00_00_02_PST")
+            assert tools.download_wavs._has_audio_start_marker(
+                expected, tools.download_wavs.parse_timestamp_pacific("2025_01_01_00_00_02_PST")
             )
 
     def test_tp_machine_only_downloads_60s_clip_from_start_timestamp(self):
@@ -99,7 +99,7 @@ class TestDownloadTestingSample:
                 return str(wav_path)
 
             with patch(
-                "audio_utils.download_audio_from_start_utc",
+                "lib.audio_utils.download_audio_from_start_utc",
                 side_effect=_fake_download_audio_from_start_utc,
             ) as mock_download:
                 download_testing_sample(row, output_root)
@@ -124,10 +124,10 @@ class TestDownloadTestingSample:
             return str(downloaded)
 
         with patch(
-            "audio_utils.download_audio_from_start_utc",
+            "lib.audio_utils.download_audio_from_start_utc",
             side_effect=fake_download_audio_from_start_utc,
         ) as download:
-            download_wavs.download_testing_file(expected, tmp_path)
+            tools.download_wavs.download_testing_file(expected, tmp_path)
 
         download.assert_called_once_with(
             node_name="rpi_test",
@@ -135,9 +135,9 @@ class TestDownloadTestingSample:
             tmp_dir=ANY,
             duration_seconds=60,
         )
-        assert download_wavs._has_audio_start_marker(
+        assert tools.download_wavs._has_audio_start_marker(
             expected,
-            download_wavs.parse_timestamp_pacific(timestamp),
+            tools.download_wavs.parse_timestamp_pacific(timestamp),
         )
 
 
@@ -182,10 +182,10 @@ def test_training_sample_download_uses_corrected_timestamp(
     source_path.write_bytes(b"wav")
 
     with patch(
-        "download_wavs.download_audio_from_start_utc",
+        "tools.download_wavs.download_audio_from_start_utc",
         return_value=str(source_path),
     ) as download:
-        download_wavs.download_audio_segment(
+        tools.download_wavs.download_audio_segment(
             "resident",
             "rpi_orcasound_lab",
             row_timestamp,
@@ -217,10 +217,10 @@ def test_training_sample_without_uri_uses_corrected_timestamp(
     source_path.write_bytes(b"wav")
 
     with patch(
-        "download_wavs.download_audio_from_start_utc",
+        "tools.download_wavs.download_audio_from_start_utc",
         return_value=str(source_path),
     ) as download:
-        download_wavs.download_audio_segment(
+        tools.download_wavs.download_audio_segment(
             "resident", "rpi_orcasound_lab", timestamp, tmp_path
         )
 
@@ -263,8 +263,8 @@ class TestOverlapValidation:
 class TestAlignedEntryValidation:
     @staticmethod
     def _clear_validation_caches():
-        download_wavs._DETECTIONS_WINDOW_CACHE.clear()
-        download_wavs._CORRECTED_TIMESTAMP_CACHE.clear()
+        tools.download_wavs._DETECTIONS_WINDOW_CACHE.clear()
+        tools.download_wavs._CORRECTED_TIMESTAMP_CACHE.clear()
 
     @staticmethod
     def _mock_detection_response(payload, total_pages: int | None = None):
@@ -313,13 +313,13 @@ class TestAlignedEntryValidation:
         ]
 
         with patch(
-            "download_wavs.requests.get",
+            "tools.download_wavs.requests.get",
             side_effect=[
                 self._mock_detection_response(first_page_payload, total_pages=2),
                 self._mock_detection_response(second_page_payload, total_pages=2),
             ],
         ) as mock_get, \
-                patch("audio_utils.get_cached_folders", side_effect=AssertionError("should not query S3 for current epoch")):
+                patch("lib.audio_utils.get_cached_folders", side_effect=AssertionError("should not query S3 for current epoch")):
             validate_aligned_entries(testing_rows)
 
         assert mock_get.call_count == 2
@@ -346,8 +346,8 @@ class TestAlignedEntryValidation:
             },
         ]
 
-        with patch("download_wavs.requests.get", return_value=self._mock_detection_response(detections)) as mock_get, \
-                patch("audio_utils.get_cached_folders", side_effect=AssertionError("should not query S3 for current epoch")):
+        with patch("tools.download_wavs.requests.get", return_value=self._mock_detection_response(detections)) as mock_get, \
+                patch("lib.audio_utils.get_cached_folders", side_effect=AssertionError("should not query S3 for current epoch")):
             validate_aligned_entries(testing_rows)
 
         mock_get.assert_called_once()
@@ -380,8 +380,8 @@ class TestAlignedEntryValidation:
             },
         ]
 
-        with patch("download_wavs.requests.get", return_value=self._mock_detection_response(detections)), \
-                patch("audio_utils.get_cached_folders", side_effect=AssertionError("should not query S3 for current epoch")):
+        with patch("tools.download_wavs.requests.get", return_value=self._mock_detection_response(detections)), \
+                patch("lib.audio_utils.get_cached_folders", side_effect=AssertionError("should not query S3 for current epoch")):
             with pytest.raises(
                 ValueError,
                 match=r"old testing_row: human,rpi_sunset_bay,2025_12_01_00_00_50_PST,https://live\.orcasound\.net/bouts/new/sunset-bay\?time=2025-12-01T08%3A00%3A48\.000Z,Radio,fp_machine_only,100\n"
@@ -412,8 +412,8 @@ class TestAlignedEntryValidation:
         ]
         folder_time = int(datetime(2025, 1, 1, 8, 0, 0, tzinfo=timezone.utc).timestamp())
 
-        with patch("download_wavs.requests.get", return_value=self._mock_detection_response(detections)), \
-                patch("audio_utils.get_cached_folders", return_value=[str(folder_time)]):
+        with patch("tools.download_wavs.requests.get", return_value=self._mock_detection_response(detections)), \
+                patch("lib.audio_utils.get_cached_folders", return_value=[str(folder_time)]):
             with pytest.raises(
                 ValueError,
                 match=r"old testing_row: human,rpi_sunset_bay,2025_01_01_00_10_50_PST,https://live\.orcasound\.net/bouts/new/sunset-bay\?time=2025-01-01T08%3A10%3A48\.000Z,Radio,fp_machine_only,100\n"
@@ -444,8 +444,8 @@ class TestAlignedEntryValidation:
         ]
         folder_time = int(datetime(2024, 7, 19, 7, 0, 48, tzinfo=timezone.utc).timestamp())
 
-        with patch("download_wavs.requests.get", return_value=self._mock_detection_response(detections)), \
-                patch("audio_utils.get_cached_folders", return_value=[str(folder_time)]):
+        with patch("tools.download_wavs.requests.get", return_value=self._mock_detection_response(detections)), \
+                patch("lib.audio_utils.get_cached_folders", return_value=[str(folder_time)]):
             with pytest.raises(
                 ValueError,
                 match=r"old testing_row: human,rpi_sunset_bay,2024_07_19_12_51_09_PST,https://live\.orcasound\.net/bouts/new/sunset-bay\?time=2024-07-19T19%3A51%3A09\.000Z,Human voices causing false positives despite significant noise from something contacting ladder and/or hydrophone\.,fp_machine_only,54\.4156\n"
@@ -473,7 +473,7 @@ class TestCacheAndCleanup:
                 "2025_01_01_00_00_02_PST", encoding="utf-8"
             )
 
-            with patch("audio_utils.get_cached_folders", side_effect=AssertionError("should not download")):
+            with patch("lib.audio_utils.get_cached_folders", side_effect=AssertionError("should not download")):
                 process_csv(csv_path, output_root, cache_root=cache_root)
 
             downloaded_file = output_root / "resident" / "rpi-andrews-bay_2025_01_01_00_00_02_PST.wav"
@@ -488,8 +488,8 @@ class TestCacheAndCleanup:
         stale_cache.parent.mkdir(parents=True)
         stale_cache.write_bytes(b"pre-offset audio")
 
-        with patch("download_wavs.download_audio_from_start_utc", return_value=None) as download:
-            download_wavs.download_audio_segment(
+        with patch("tools.download_wavs.download_audio_from_start_utc", return_value=None) as download:
+            tools.download_wavs.download_audio_segment(
                 "resident", "rpi_andrews_bay", timestamp, output_root, cache_root=cache_root
             )
 
@@ -588,7 +588,7 @@ class TestCacheAndCleanup:
                 "2025_01_01_00_00_02_PST", encoding="utf-8"
             )
 
-            with patch("audio_utils.download_audio_from_start_utc", side_effect=AssertionError("should not download")):
+            with patch("lib.audio_utils.download_audio_from_start_utc", side_effect=AssertionError("should not download")):
                 process_testing_csv(csv_path, output_root, cache_root=cache_root)
 
             expected = output_root / "resident" / "rpi-andrews-bay_2025_01_01_00_00_02_PST.wav"
@@ -615,14 +615,14 @@ class TestCacheAndCleanup:
         row = CSVRow(
             "resident", "rpi_andrews_bay", timestamp, "uri", "desc", "tp_human_only", "100"
         )
-        with patch("audio_utils.download_audio_from_start_utc", side_effect=fake_download_audio_from_start_utc) as download:
-            download_wavs.download_testing_sample(row, output_root, cache_root=cache_root)
+        with patch("lib.audio_utils.download_audio_from_start_utc", side_effect=fake_download_audio_from_start_utc) as download:
+            tools.download_wavs.download_testing_sample(row, output_root, cache_root=cache_root)
 
         expected = output_root / "resident" / f"rpi-andrews-bay_{timestamp}.wav"
         download.assert_called_once()
         assert expected.read_bytes() == b"corrected audio"
-        assert download_wavs._has_audio_start_marker(
-            expected, download_wavs.parse_timestamp_pacific(timestamp)
+        assert tools.download_wavs._has_audio_start_marker(
+            expected, tools.download_wavs.parse_timestamp_pacific(timestamp)
         )
 
     def test_failed_testing_refresh_preserves_unverified_file_without_serving_it(self, tmp_path):
@@ -632,9 +632,9 @@ class TestCacheAndCleanup:
         expected.parent.mkdir(parents=True)
         expected.write_bytes(b"unverified old audio")
 
-        with patch("audio_utils.download_audio_from_start_utc", return_value=None):
+        with patch("lib.audio_utils.download_audio_from_start_utc", return_value=None):
             with pytest.raises(AssertionError, match="Failed to download 60-second clip"):
-                download_wavs.download_testing_file(expected, output_root)
+                tools.download_wavs.download_testing_file(expected, output_root)
 
         assert not expected.exists()
         assert expected.with_name(f"{expected.name}.unverified").read_bytes() == b"unverified old audio"
@@ -654,7 +654,7 @@ class TestNodeSlugValidation:
             ),
         ]
 
-        with patch("download_wavs.get_orcasite_feeds", side_effect=Exception("Read timed out")):
+        with patch("tools.download_wavs.get_orcasite_feeds", side_effect=Exception("Read timed out")):
             validate_node_slug_in_uri(rows)
 
     def test_validate_node_slug_still_rejects_mismatch_with_default_mapping(self):
@@ -670,7 +670,7 @@ class TestNodeSlugValidation:
             ),
         ]
 
-        with patch("download_wavs.get_orcasite_feeds", side_effect=Exception("Read timed out")), \
+        with patch("tools.download_wavs.get_orcasite_feeds", side_effect=Exception("Read timed out")), \
                 pytest.raises(ValueError, match="Node slug not found in URI"):
             validate_node_slug_in_uri(rows)
 
@@ -687,7 +687,7 @@ class TestNodeSlugValidation:
             ),
         ]
 
-        with patch("download_wavs.get_orcasite_feeds", side_effect=Exception("Read timed out")):
+        with patch("tools.download_wavs.get_orcasite_feeds", side_effect=Exception("Read timed out")):
             validate_node_slug_in_uri(rows)
 
     def test_validate_node_slug_raises_lookup_error_for_unknown_non_rpi_node(self):
@@ -703,7 +703,7 @@ class TestNodeSlugValidation:
             ),
         ]
 
-        with patch("download_wavs.get_orcasite_feeds", side_effect=Exception("Read timed out")), \
+        with patch("tools.download_wavs.get_orcasite_feeds", side_effect=Exception("Read timed out")), \
                 pytest.raises(ValueError, match="Unable to look up slug for node unknown_station_name"):
             validate_node_slug_in_uri(rows)
 
@@ -722,7 +722,7 @@ class TestUriTimestampValidation:
             ),
         ]
 
-        with patch("download_wavs.get_orcasite_feeds", side_effect=Exception("Read timed out")):
+        with patch("tools.download_wavs.get_orcasite_feeds", side_effect=Exception("Read timed out")):
             validate_uri_timestamps(rows)
 
     def test_validate_uri_timestamps_matches_summer_dst_rows(self):
@@ -811,10 +811,10 @@ def test_download_audio_segment_uses_corrected_time_for_hls_lookup(tmp_path):
     source_path.write_bytes(b"wav")
 
     with patch(
-        "download_wavs.download_audio_from_start_utc",
+        "tools.download_wavs.download_audio_from_start_utc",
         return_value=str(source_path),
     ) as download:
-        download_wavs.download_audio_segment(
+        tools.download_wavs.download_audio_segment(
             "resident",
             "rpi_andrews_bay",
             row_timestamp,
@@ -835,8 +835,8 @@ def test_download_audio_segment_uses_corrected_time_for_hls_lookup(tmp_path):
         / "rpi-andrews-bay_2025_01_01_01_00_02_PST.wav"
     )
     assert expected_wav.read_bytes() == b"wav"
-    assert download_wavs._has_audio_start_marker(
-        expected_wav, download_wavs.parse_timestamp_pacific(row_timestamp)
+    assert tools.download_wavs._has_audio_start_marker(
+        expected_wav, tools.download_wavs.parse_timestamp_pacific(row_timestamp)
     )
 
 class TestValidateOnly:
@@ -859,9 +859,9 @@ class TestValidateOnly:
             original_cwd = Path.cwd()
             try:
                 os.chdir(tmp_path)
-                with patch("download_wavs.process_csv") as mock_process_csv, \
-                        patch("download_wavs.process_testing_csv") as mock_process_testing_csv, \
-                        patch("download_wavs.validate_aligned_entries") as mock_validate_aligned_entries:
+                with patch("tools.download_wavs.process_csv") as mock_process_csv, \
+                        patch("tools.download_wavs.process_testing_csv") as mock_process_testing_csv, \
+                        patch("tools.download_wavs.validate_aligned_entries") as mock_validate_aligned_entries:
                     run_download_wavs(validate_only=True)
                 mock_process_csv.assert_not_called()
                 mock_process_testing_csv.assert_not_called()
@@ -887,10 +887,10 @@ class TestValidateOnly:
             try:
                 os.chdir(tmp_path)
                 with (
-                    patch("download_wavs.validate_no_overlaps"),
-                    patch("download_wavs.validate_aligned_entries"),
-                    patch("download_wavs.validate_node_slug_in_uri"),
-                    patch("download_wavs.process_csv") as process_training,
+                    patch("tools.download_wavs.validate_no_overlaps"),
+                    patch("tools.download_wavs.validate_aligned_entries"),
+                    patch("tools.download_wavs.validate_node_slug_in_uri"),
+                    patch("tools.download_wavs.process_csv") as process_training,
                 ):
                     run_download_wavs(
                         training_csv_path=training_csv,
@@ -922,7 +922,7 @@ class TestValidateOnly:
         monkeypatch.setattr(
             "sys.argv",
             [
-                "download_wavs.py",
+                "tools.download_wavs.py",
                 "--training-csv-path",
                 str(training_csv),
                 "--testing-csv-path",
@@ -930,17 +930,17 @@ class TestValidateOnly:
             ],
         )
 
-        args = download_wavs.parse_args()
+        args = tools.download_wavs.parse_args()
 
         original_cwd = Path.cwd()
         try:
             os.chdir(tmp_path)
-            with patch("download_wavs.process_csv") as mock_process_csv, \
-                    patch("download_wavs.process_testing_csv") as mock_process_testing_csv, \
-                    patch("download_wavs.validate_no_overlaps"), \
-                    patch("download_wavs.validate_aligned_entries"), \
-                    patch("download_wavs.validate_uri_timestamps"), \
-                    patch("download_wavs.validate_node_slug_in_uri"):
+            with patch("tools.download_wavs.process_csv") as mock_process_csv, \
+                    patch("tools.download_wavs.process_testing_csv") as mock_process_testing_csv, \
+                    patch("tools.download_wavs.validate_no_overlaps"), \
+                    patch("tools.download_wavs.validate_aligned_entries"), \
+                    patch("tools.download_wavs.validate_uri_timestamps"), \
+                    patch("tools.download_wavs.validate_node_slug_in_uri"):
                 run_download_wavs(
                     training_csv_path=args.training_csv_path,
                     testing_csv_path=args.testing_csv_path,

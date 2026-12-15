@@ -70,7 +70,7 @@ def test_export_uses_cli_model_revision_and_batch_size(monkeypatch):
         randn=lambda *shape, **_kwargs: FakeTensor(np.zeros(shape, dtype=np.float32)),
         onnx=SimpleNamespace(export=export),
     )
-    monkeypatch.setattr(export_podsai_onnx, "torch", fake_torch)
+    monkeypatch.setattr(tools.export_podsai_onnx, "torch", fake_torch)
     monkeypatch.setattr(
         "sys.argv",
         [
@@ -90,7 +90,7 @@ def test_export_uses_cli_model_revision_and_batch_size(monkeypatch):
         ],
     )
 
-    export_podsai_onnx.main()
+    tools.export_podsai_onnx.main()
 
     inference_factory.assert_called_once_with(
         "example/model", device="cpu", model_revision="0123456789abcdef"
@@ -119,13 +119,13 @@ def test_export_rejects_raw_audio_model(monkeypatch):
         ["export_podsai_onnx.py", "--model", "example/wav2vec2"],
     )
     monkeypatch.setattr(
-        export_podsai_onnx,
+        tools.export_podsai_onnx,
         "torch",
         SimpleNamespace(device=lambda value: value),
     )
 
     with pytest.raises(ValueError, match="only spectrogram-based models"):
-        export_podsai_onnx.main()
+        tools.export_podsai_onnx.main()
 
 
 def test_export_rejects_dimensions_incompatible_with_runtime(monkeypatch):
@@ -149,13 +149,13 @@ def test_export_rejects_dimensions_incompatible_with_runtime(monkeypatch):
         ["export_podsai_onnx.py", "--frames", "301"],
     )
     monkeypatch.setattr(
-        export_podsai_onnx,
+        tools.export_podsai_onnx,
         "torch",
         SimpleNamespace(device=lambda value: value),
     )
 
     with pytest.raises(ValueError, match="expected --frames 300"):
-        export_podsai_onnx.main()
+        tools.export_podsai_onnx.main()
 
 
 def test_export_uses_max_length_when_position_embeddings_cannot_resize(monkeypatch):
@@ -181,7 +181,7 @@ def test_export_uses_max_length_when_position_embeddings_cannot_resize(monkeypat
 
     export = Mock()
     monkeypatch.setattr(
-        export_podsai_onnx,
+        tools.export_podsai_onnx,
         "torch",
         SimpleNamespace(
             device=lambda value: value,
@@ -199,7 +199,7 @@ def test_export_uses_max_length_when_position_embeddings_cannot_resize(monkeypat
     )
 
     with pytest.raises(ValueError, match="expected --frames 1024"):
-        export_podsai_onnx.main()
+        tools.export_podsai_onnx.main()
 
     inference._ensure_ast_position_embeddings.assert_called_once_with(300, 128)
     monkeypatch.setattr(
@@ -207,7 +207,7 @@ def test_export_uses_max_length_when_position_embeddings_cannot_resize(monkeypat
         ["export_podsai_onnx.py", "--frames", "1024", "--mel-bins", "128"],
     )
 
-    export_podsai_onnx.main()
+    tools.export_podsai_onnx.main()
 
     assert inference._ensure_ast_position_embeddings.call_count == 2
     assert export.call_args.args[1][0].shape == (1, 1024, 128)

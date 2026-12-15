@@ -22,6 +22,7 @@ import numpy as np
 import pytest
 import soundfile as sf
 
+from models import run_inference as ri_module
 from models.podsai.model_revisions import LATEST_PODSAI_MODEL_REVISION
 
 # Pinned PODS-AI model revision for integration-test stability.
@@ -149,8 +150,8 @@ def model_inference_helper(label: str, wav_file: str, model_type: str, model_pat
     This helper is used by the integration tests and must be module-level so
     pytest test methods can call it directly.
     """
-    from download_wavs import download_testing_file
-    from run_inference import run_inference
+    from tools.download_wavs import download_testing_file
+    from models.run_inference import run_inference
 
     output_root = Path("output/testing-wav")
     category_dir = output_root / label
@@ -278,10 +279,10 @@ class TestRunInferencePodsAI:
     """Tests for run_inference() with a mocked PODS-AI model."""
 
     def test_onnx_model_uses_explicit_feature_extractor(self):
-        from run_inference import run_inference
+        from models.run_inference import run_inference
 
         model = _make_podsai_model_mock()
-        with patch("run_inference.get_model_inference", return_value=model) as load_model:
+        with patch.object(ri_module, "get_model_inference", return_value=model) as load_model:
             run_inference(
                 "sample.wav",
                 model_type="podsai",
@@ -298,10 +299,10 @@ class TestRunInferencePodsAI:
         )
 
     def test_onnx_model_defaults_to_pinned_feature_extractor_revision(self):
-        from run_inference import run_inference
+        from models.run_inference import run_inference
 
         model = _make_podsai_model_mock()
-        with patch("run_inference.get_model_inference", return_value=model) as load_model:
+        with patch.object(ri_module, "get_model_inference", return_value=model) as load_model:
             run_inference(
                 "sample.wav",
                 model_type="podsai",
@@ -320,8 +321,8 @@ class TestRunInferencePodsAI:
         wav_path = _make_wav()
         try:
             mock_model = _make_podsai_model_mock()
-            with patch("run_inference.get_model_inference", return_value=mock_model):
-                from run_inference import run_inference
+            with patch.object(ri_module, "get_model_inference", return_value=mock_model):
+                from models.run_inference import run_inference
                 result = run_inference(wav_path, model_type="podsai", model_path="fake-path")
 
             assert "probabilities" in result
@@ -357,8 +358,8 @@ class TestRunInferencePodsAI:
                 "hop_duration": 2.0,
                 "segment_duration": 3.0,
             }
-            with patch("run_inference.get_model_inference", return_value=mock_model):
-                from run_inference import run_inference
+            with patch.object(ri_module, "get_model_inference", return_value=mock_model):
+                from models.run_inference import run_inference
 
                 result = run_inference(
                     wav_path,
@@ -382,8 +383,8 @@ class TestRunInferencePodsAI:
         wav_path = _make_wav()
         try:
             mock_model = _make_podsai_model_mock()
-            with patch("run_inference.get_model_inference", return_value=mock_model):
-                from run_inference import run_inference
+            with patch.object(ri_module, "get_model_inference", return_value=mock_model):
+                from models.run_inference import run_inference
                 result = run_inference(wav_path, model_type="podsai", model_path="fake-path")
 
             assert set(result["probabilities"].keys()) == expected_labels
@@ -395,8 +396,8 @@ class TestRunInferencePodsAI:
         wav_path = _make_wav()
         try:
             mock_model = _make_podsai_model_mock(num_local=10)
-            with patch("run_inference.get_model_inference", return_value=mock_model):
-                from run_inference import run_inference
+            with patch.object(ri_module, "get_model_inference", return_value=mock_model):
+                from models.run_inference import run_inference
                 result = run_inference(wav_path, model_type="podsai", model_path="fake-path")
 
             # "resident" windows (local_predictions==1) all have confidence 0.7 > threshold 0.5.
@@ -411,8 +412,8 @@ class TestRunInferencePodsAI:
         wav_path = _make_wav()
         try:
             mock_model = _make_podsai_model_mock(num_local=10)
-            with patch("run_inference.get_model_inference", return_value=mock_model):
-                from run_inference import run_inference
+            with patch.object(ri_module, "get_model_inference", return_value=mock_model):
+                from models.run_inference import run_inference
                 result = run_inference(wav_path, model_type="podsai", model_path="fake-path")
 
             # "water" has low average probability (0.1) since most windows don't predict it.
@@ -445,8 +446,8 @@ class TestRunInferencePodsAI:
                     "bird": 0.0,
                 },
             }
-            with patch("run_inference.get_model_inference", return_value=mock_model):
-                from run_inference import run_inference
+            with patch.object(ri_module, "get_model_inference", return_value=mock_model):
+                from models.run_inference import run_inference
                 result = run_inference(wav_path, model_type="podsai", model_path="fake-path")
 
             for prob in result["probabilities"].values():
@@ -466,8 +467,8 @@ class TestRunInferencePodsAI:
                 "global_confidence": 0.0,
                 "per_class_probabilities": {"water": 1.0},
             }
-            with patch("run_inference.get_model_inference", return_value=mock_model):
-                from run_inference import run_inference
+            with patch.object(ri_module, "get_model_inference", return_value=mock_model):
+                from models.run_inference import run_inference
 
                 result = run_inference(wav_path, model_type="podsai", model_path="fake-path")
 
@@ -481,8 +482,8 @@ class TestRunInferencePodsAI:
         wav_path = _make_wav()
         try:
             mock_model = _make_podsai_model_mock()
-            with patch("run_inference.get_model_inference", return_value=mock_model) as mock_factory:
-                from run_inference import run_inference, PODSAI_MODEL_ID
+            with patch.object(ri_module, "get_model_inference", return_value=mock_model) as mock_factory:
+                from models.run_inference import run_inference, PODSAI_MODEL_ID
                 run_inference(wav_path, model_type="podsai", model_path=None)
 
             mock_factory.assert_called_once()
@@ -500,8 +501,8 @@ class TestRunInferencePodsAI:
         wav_path = _make_wav()
         try:
             mock_model = _make_podsai_model_mock()
-            with patch("run_inference.get_model_inference", return_value=mock_model) as mock_factory:
-                from run_inference import (
+            with patch.object(ri_module, "get_model_inference", return_value=mock_model) as mock_factory:
+                from models.run_inference import (
                     PODSAI_MODEL_ID,
                     PODSAI_WAV2VEC2_MODEL_REVISION,
                     run_inference,
@@ -527,8 +528,8 @@ class TestRunInferenceOrcaHello:
         wav_path = _make_wav()
         try:
             mock_model = _make_orcahello_model_mock()
-            with patch("run_inference.get_model_inference", return_value=mock_model):
-                from run_inference import run_inference
+            with patch.object(ri_module, "get_model_inference", return_value=mock_model):
+                from models.run_inference import run_inference
                 result = run_inference(wav_path, model_type="orcahello",
                                        model_path="orcasound/orcahello-srkw-detector-v1")
 
@@ -543,8 +544,8 @@ class TestRunInferenceOrcaHello:
         wav_path = _make_wav()
         try:
             mock_model = _make_orcahello_model_mock()
-            with patch("run_inference.get_model_inference", return_value=mock_model):
-                from run_inference import run_inference
+            with patch.object(ri_module, "get_model_inference", return_value=mock_model):
+                from models.run_inference import run_inference
                 result = run_inference(wav_path, model_type="orcahello",
                                        model_path="orcasound/orcahello-srkw-detector-v1")
 
@@ -557,8 +558,8 @@ class TestRunInferenceOrcaHello:
         wav_path = _make_wav()
         try:
             mock_model = _make_orcahello_model_mock(global_confidence=0.75, num_local=5)
-            with patch("run_inference.get_model_inference", return_value=mock_model):
-                from run_inference import run_inference
+            with patch.object(ri_module, "get_model_inference", return_value=mock_model):
+                from models.run_inference import run_inference
                 result = run_inference(wav_path, model_type="orcahello",
                                        model_path="orcasound/orcahello-srkw-detector-v1")
 
@@ -572,8 +573,8 @@ class TestRunInferenceOrcaHello:
         wav_path = _make_wav()
         try:
             mock_model = _make_orcahello_model_mock(global_prediction=1, global_confidence=0.8)
-            with patch("run_inference.get_model_inference", return_value=mock_model):
-                from run_inference import run_inference
+            with patch.object(ri_module, "get_model_inference", return_value=mock_model):
+                from models.run_inference import run_inference
                 result = run_inference(wav_path, model_type="orcahello",
                                        model_path="orcasound/orcahello-srkw-detector-v1")
 
@@ -587,8 +588,8 @@ class TestRunInferenceOrcaHello:
         wav_path = _make_wav()
         try:
             mock_model = _make_orcahello_model_mock(global_prediction=0, global_confidence=0.0)
-            with patch("run_inference.get_model_inference", return_value=mock_model):
-                from run_inference import run_inference
+            with patch.object(ri_module, "get_model_inference", return_value=mock_model):
+                from models.run_inference import run_inference
                 result = run_inference(wav_path, model_type="orcahello",
                                        model_path="orcasound/orcahello-srkw-detector-v1")
 
@@ -602,8 +603,8 @@ class TestRunInferenceOrcaHello:
         try:
             mock_model = _make_orcahello_model_mock()
             mock_model.predict.return_value["error"] = "LibsndfileError: System error"
-            with patch("run_inference.get_model_inference", return_value=mock_model):
-                from run_inference import run_inference
+            with patch.object(ri_module, "get_model_inference", return_value=mock_model):
+                from models.run_inference import run_inference
 
                 with pytest.raises(RuntimeError, match="OrcaHello inference failed"):
                     run_inference(wav_path, model_type="orcahello", model_path="model")
@@ -615,8 +616,8 @@ class TestRunInferenceOrcaHello:
         wav_path = _make_wav()
         try:
             mock_model = _make_orcahello_model_mock()
-            with patch("run_inference.get_model_inference", return_value=mock_model) as mock_factory:
-                from run_inference import run_inference
+            with patch.object(ri_module, "get_model_inference", return_value=mock_model) as mock_factory:
+                from models.run_inference import run_inference
                 run_inference(wav_path, model_type="orcahello", model_path=None)
 
             mock_factory.assert_called_once()
@@ -634,8 +635,8 @@ class TestRunInferenceOrcaHello:
         revision = "0123456789abcdef0123456789abcdef01234567"
         try:
             mock_model = _make_orcahello_model_mock()
-            with patch("run_inference.get_model_inference", return_value=mock_model) as factory:
-                from run_inference import run_inference
+            with patch.object(ri_module, "get_model_inference", return_value=mock_model) as factory:
+                from models.run_inference import run_inference
 
                 run_inference(
                     wav_path,
@@ -657,7 +658,7 @@ class TestRunInferenceErrors:
         """run_inference raises ValueError for an unknown model type."""
         wav_path = _make_wav()
         try:
-            from run_inference import run_inference
+            from models.run_inference import run_inference
             with pytest.raises(ValueError, match="Unknown model type"):
                 run_inference(wav_path, model_type="unknown_model", model_path="./model")
         finally:
@@ -667,7 +668,7 @@ class TestRunInferenceErrors:
         """run_inference raises ValueError for an unknown PODS-AI model type."""
         wav_path = _make_wav()
         try:
-            from run_inference import run_inference
+            from models.run_inference import run_inference
             with pytest.raises(ValueError, match="Unknown PODS-AI model variant"):
                 run_inference(wav_path, model_type="podsai", model_path=None, model_variant="unknown")
         finally:
@@ -683,7 +684,7 @@ class TestBuildTagsList:
 
     def test_tags_include_global_prediction(self):
         """Tags should include positive global prediction label."""
-        from run_inference import build_tags_list
+        from models.run_inference import build_tags_list
         
         result = {
             "global_prediction_label": "resident",
@@ -699,7 +700,7 @@ class TestBuildTagsList:
 
     def test_tags_append_context_class_when_most_common_segment(self):
         """Tags should include vessel when vessel is most common and differs from global label."""
-        from run_inference import build_tags_list
+        from models.run_inference import build_tags_list
         
         result = {
             "global_prediction_label": "resident",
@@ -716,7 +717,7 @@ class TestBuildTagsList:
 
     def test_tags_include_all_global_positive_labels_without_duplicates(self):
         """Multi-label global predictions are preserved before local context."""
-        from run_inference import build_tags_list
+        from models.run_inference import build_tags_list
 
         result = {
             "global_prediction_label": "resident",
@@ -729,7 +730,7 @@ class TestBuildTagsList:
 
     def test_tags_do_not_add_secondary_local_whale_context(self):
         """Local whale labels below the global threshold remain out of context tags."""
-        from run_inference import build_tags_list
+        from models.run_inference import build_tags_list
 
         result = {
             "global_prediction_label": "resident",
@@ -740,7 +741,7 @@ class TestBuildTagsList:
 
     def test_abiotic_is_not_treated_as_a_global_whale_label(self):
         """Legacy single-label output does not promote abiotic to a whale tag."""
-        from run_inference import build_tags_list
+        from models.run_inference import build_tags_list
 
         result = {
             "global_prediction_label": "abiotic",
@@ -750,7 +751,7 @@ class TestBuildTagsList:
 
     def test_tags_deduplicate_global_and_local_positive_labels(self):
         """Global positives are emitted once even when repeated locally."""
-        from run_inference import build_tags_list
+        from models.run_inference import build_tags_list
 
         result = {
             "global_prediction_label": "resident",
@@ -771,13 +772,13 @@ class TestMainCLI:
         """main() returns exit code 1 when the wav file does not exist."""
         nonexistent = str(tmp_path / "nonexistent.wav")
         with patch("sys.argv", ["run_inference.py", nonexistent, "--model", "podsai", "--model-path", "./model"]):
-            from run_inference import main
+            from models.run_inference import main
             assert main() == 1
 
     def test_main_returns_one_when_no_wav_or_download_args(self):
         """main() returns exit code 1 when neither wav_file nor download args are provided."""
         with patch("sys.argv", ["run_inference.py", "--model", "podsai", "--model-path", "./model"]):
-            from run_inference import main
+            from models.run_inference import main
             assert main() == 1
 
     def test_main_returns_one_when_only_one_download_arg_provided(self):
@@ -786,7 +787,7 @@ class TestMainCLI:
             "sys.argv",
             ["run_inference.py", "--node-name", "rpi_sunset_bay", "--model", "podsai", "--model-path", "./model"],
         ):
-            from run_inference import main
+            from models.run_inference import main
             assert main() == 1
 
     def test_main_returns_one_when_multiple_timestamp_args_provided(self):
@@ -807,7 +808,7 @@ class TestMainCLI:
                 "./model",
             ],
         ):
-            from run_inference import main
+            from models.run_inference import main
             assert main() == 1
 
     def test_main_returns_one_when_wav_and_download_args_provided(self):
@@ -829,7 +830,7 @@ class TestMainCLI:
                     "./model",
                 ],
             ):
-                from run_inference import main
+                from models.run_inference import main
                 assert main() == 1
         finally:
             Path(wav_path).unlink(missing_ok=True)
@@ -840,8 +841,8 @@ class TestMainCLI:
         try:
             mock_model = _make_podsai_model_mock()
             with patch("sys.argv", ["run_inference.py", wav_path, "--model", "podsai", "--model-path", "./model"]), \
-                 patch("run_inference.get_model_inference", return_value=mock_model):
-                from run_inference import main
+                 patch.object(ri_module, "get_model_inference", return_value=mock_model):
+                from models.run_inference import main
                 assert main() == 0
         finally:
             Path(wav_path).unlink(missing_ok=True)
@@ -861,10 +862,10 @@ class TestMainCLI:
                     "--feature-extractor",
                     "example/extractor",
                 ],
-            ), patch(
-                "run_inference.run_inference", return_value={}
-            ) as invoke, patch("run_inference.print_results"):
-                from run_inference import main
+            ), patch.object(
+                ri_module, "run_inference", return_value={}
+            ) as invoke, patch.object(ri_module, "print_results"):
+                from models.run_inference import main
 
                 assert main() == 0
 
@@ -890,13 +891,11 @@ class TestMainCLI:
                     "--model-path",
                     "./model",
                 ],
-            ), patch(
-                "run_inference.download_audio_from_start_utc",
+            ), patch.object(ri_module, "download_audio_from_start_utc",
                 return_value=wav_path,
-            ) as mock_download, patch(
-                "run_inference.get_model_inference", return_value=mock_model
+            ) as mock_download, patch.object(ri_module, "get_model_inference", return_value=mock_model
             ):
-                from run_inference import main
+                from models.run_inference import main
                 assert main() == 0
                 mock_download.assert_called_once()
                 _, start_time_utc, _ = mock_download.call_args.args
@@ -925,13 +924,11 @@ class TestMainCLI:
                     "--model-path",
                     "./model",
                 ],
-            ), patch(
-                "run_inference.download_audio_from_start_utc",
+            ), patch.object(ri_module, "download_audio_from_start_utc",
                 return_value=wav_path,
-            ) as mock_download, patch(
-                "run_inference.get_model_inference", return_value=mock_model
+            ) as mock_download, patch.object(ri_module, "get_model_inference", return_value=mock_model
             ):
-                from run_inference import main
+                from models.run_inference import main
                 assert main() == 0
                 mock_download.assert_called_once()
                 _, start_time_utc, _ = mock_download.call_args.args
@@ -958,13 +955,11 @@ class TestMainCLI:
                     "--model-path",
                     "./model",
                 ],
-            ), patch(
-                "run_inference.download_audio_from_start_utc",
+            ), patch.object(ri_module, "download_audio_from_start_utc",
                 return_value=wav_path,
-            ) as mock_download, patch(
-                "run_inference.get_model_inference", return_value=mock_model
+            ) as mock_download, patch.object(ri_module, "get_model_inference", return_value=mock_model
             ):
-                from run_inference import main
+                from models.run_inference import main
                 assert main() == 0
                 mock_download.assert_called_once()
                 _, start_time_utc, _ = mock_download.call_args[0]
@@ -993,13 +988,11 @@ class TestMainCLI:
                     "--model-path",
                     "./model",
                 ],
-            ), patch(
-                "run_inference.download_audio_from_start_utc",
+            ), patch.object(ri_module, "download_audio_from_start_utc",
                 return_value=wav_path,
-            ) as mock_download, patch(
-                "run_inference.get_model_inference", return_value=mock_model
+            ) as mock_download, patch.object(ri_module, "get_model_inference", return_value=mock_model
             ):
-                from run_inference import main
+                from models.run_inference import main
                 assert main() == 0
                 assert mock_download.call_args.kwargs["duration_seconds"] == 3.0
         finally:
@@ -1020,8 +1013,8 @@ class TestMainCLI:
                 "--model-path",
                 "./model",
             ],
-        ), patch("run_inference.download_audio_from_start_utc", return_value=None):
-            from run_inference import main
+        ), patch.object(ri_module, "download_audio_from_start_utc", return_value=None):
+            from models.run_inference import main
             assert main() == 1
 
     def test_main_returns_one_on_value_error(self):
@@ -1029,8 +1022,8 @@ class TestMainCLI:
         wav_path = _make_wav()
         try:
             with patch("sys.argv", ["run_inference.py", wav_path]), \
-                 patch("run_inference.run_inference", side_effect=ValueError("invalid input")):
-                from run_inference import main
+                 patch.object(ri_module, "run_inference", side_effect=ValueError("invalid input")):
+                from models.run_inference import main
                 assert main() == 1
         finally:
             Path(wav_path).unlink(missing_ok=True)
@@ -1041,8 +1034,8 @@ class TestMainCLI:
             "run_inference.py", "--node-name", "rpi_sunset_bay",
             "--start-timestamp-utc", "2025-01-15T20:29:00Z",
             "--model", "unknown_model",
-        ]), patch("run_inference.download_audio_from_start_utc") as download:
-            from run_inference import main
+        ]), patch.object(ri_module, "download_audio_from_start_utc") as download:
+            from models.run_inference import main
             with pytest.raises(SystemExit) as exc:
                 main()
             assert exc.value.code == 2
@@ -1058,15 +1051,15 @@ class TestMainCLI:
         wav_path = tmp_path / "input.wav"
         wav_path.touch()
         with patch("sys.argv", ["run_inference.py", str(wav_path), *model_args]), \
-             patch("run_inference.run_inference", return_value={}) as inference, \
-             patch("run_inference.print_results"):
-            from run_inference import main
+             patch.object(ri_module, "run_inference", return_value={}) as inference, \
+             patch.object(ri_module, "print_results"):
+            from models.run_inference import main
             assert main() == 0
             assert inference.call_args.kwargs["model_type"] == expected
 
     def test_print_results_output_contains_class_names(self, capsys):
         """print_results() writes class names to stdout."""
-        from run_inference import print_results
+        from models.run_inference import print_results
         results = {
             "probabilities": {"other": 0.3, "resident": 0.7},
             "global_prediction_label": "resident",
@@ -1081,7 +1074,7 @@ class TestMainCLI:
 
     def test_print_results_outputs_positive_segment_summary_for_podsai(self, capsys):
         """print_results() writes positive segment count and timestamps for PODS-AI."""
-        from run_inference import print_results
+        from models.run_inference import print_results
         results = {
             "probabilities": {"resident": 0.7, "water": 0.3},
             "global_prediction_label": "resident",
@@ -1185,7 +1178,7 @@ class TestIntegrationWithRealModels:
         downloaded via download_testing_sample().  The test is skipped when neither
         the file nor the CSV is available, or when the download fails.
         """
-        from download_wavs import download_testing_sample, parse_csv
+        from tools.download_wavs import download_testing_sample, parse_csv
 
         output_root = Path("output/testing-wav")
         category_dir = output_root / category
@@ -1346,8 +1339,8 @@ class TestIntegrationWithRealModels:
         request: pytest.FixtureRequest
     ) -> None:
         """Test CLI integration with various audio types and models."""
-        from download_wavs import download_testing_file
-        from run_inference import main
+        from tools.download_wavs import download_testing_file
+        from models.run_inference import main
 
         output_root = Path("output/testing-wav")
         category_dir = output_root / label
@@ -1416,7 +1409,7 @@ class TestIntegrationWithRealModels:
 
 
 def test_run_inference_forwards_split_threshold_options():
-    from run_inference import run_inference
+    from models.run_inference import run_inference
 
     wav_path = _make_wav()
     model = _make_podsai_model_mock()
@@ -1427,7 +1420,7 @@ def test_run_inference_forwards_split_threshold_options():
         "use_strict_require_n": False,
     }
     try:
-        with patch("run_inference.get_model_inference", return_value=model) as load_model:
+        with patch.object(ri_module, "get_model_inference", return_value=model) as load_model:
             run_inference(wav_path, model_path="example/model", **options)
         load_model.assert_called_once_with(
             model_type="podsai",
@@ -1440,9 +1433,9 @@ def test_run_inference_forwards_split_threshold_options():
 
 
 def test_run_inference_rejects_split_thresholds_for_onnx():
-    from run_inference import run_inference
+    from models.run_inference import run_inference
 
-    with patch("run_inference.get_model_inference") as load_model:
+    with patch.object(ri_module, "get_model_inference") as load_model:
         with pytest.raises(ValueError, match="not currently supported with ONNX"):
             run_inference(
                 "clip.wav",
@@ -1453,7 +1446,7 @@ def test_run_inference_rejects_split_thresholds_for_onnx():
 
 
 def test_cli_forwards_split_threshold_options(tmp_path):
-    from run_inference import main
+    from models.run_inference import main
 
     wav_path = _make_wav()
     model = _make_podsai_model_mock()
@@ -1469,7 +1462,7 @@ def test_cli_forwards_split_threshold_options(tmp_path):
                 "--require-n-positive-segments", "2",
                 "--no-use-strict-require-n",
             ],
-        ), patch("run_inference.get_model_inference", return_value=model) as load_model:
+        ), patch.object(ri_module, "get_model_inference", return_value=model) as load_model:
             assert main() == 0
 
         assert load_model.call_args.kwargs["segment_threshold"] == 0.6
@@ -1492,7 +1485,7 @@ def test_reported_positive_segments_use_effective_local_threshold(
     tmp_path, strategy, segment_threshold, expected_count,
 ):
     """Reported segment details follow the same threshold precedence as predict()."""
-    from run_inference import run_inference
+    from models.run_inference import run_inference
 
     wav_path = tmp_path / "clip.wav"
     sf.write(wav_path, np.zeros(16000, dtype=np.float32), 16000)
@@ -1514,7 +1507,7 @@ def test_reported_positive_segments_use_effective_local_threshold(
 ])
 def test_cli_local_threshold_excludes_segments_below_threshold(tmp_path, local_flag, global_flag):
     """The CLI reports no positives below an explicitly configured local cutoff."""
-    from run_inference import main
+    from models.run_inference import main
 
     wav_path = tmp_path / "clip.wav"
     sf.write(wav_path, np.zeros(16000, dtype=np.float32), 16000)
@@ -1526,8 +1519,8 @@ def test_cli_local_threshold_excludes_segments_below_threshold(tmp_path, local_f
 
     with patch("sys.argv", [
         "run_inference.py", str(wav_path), local_flag, "0.9", global_flag, "0.8",
-    ]), patch("run_inference.get_model_inference", return_value=model) as loader, patch(
-        "run_inference.print_results"
+    ]), patch.object(ri_module, "get_model_inference", return_value=model) as loader, patch.object(
+        ri_module, "print_results"
     ) as print_results:
         assert main() == 0
 
@@ -1546,16 +1539,16 @@ def test_cli_local_threshold_excludes_segments_below_threshold(tmp_path, local_f
 ])
 def test_cli_boolean_matches_variant_configuration(tmp_path, flag, expected):
     """Standalone flags and embedded key/value booleans preserve the same value."""
-    from compare_models import parse_podsai_variant
-    from run_inference import main
+    from evaluation.compare_models import parse_podsai_variant
+    from models.run_inference import main
 
     wav_path = tmp_path / "clip.wav"
     sf.write(wav_path, np.zeros(16000, dtype=np.float32), 16000)
     argv = ["run_inference.py", str(wav_path), "--require-n-positive-segments", "2"]
     if flag:
         argv.append(flag)
-    with patch("sys.argv", argv), patch("run_inference.run_inference", return_value={}) as run, patch(
-        "run_inference.print_results"
+    with patch("sys.argv", argv), patch.object(ri_module, "run_inference", return_value={}) as run, patch.object(
+        ri_module, "print_results"
     ):
         assert main() == 0
     assert run.call_args.kwargs["use_strict_require_n"] is expected
@@ -1569,7 +1562,7 @@ def test_cli_boolean_matches_variant_configuration(tmp_path, flag, expected):
 @pytest.mark.parametrize("flag", ["--pred-local-threshold", "--pred-global-threshold"])
 def test_unpublished_threshold_aliases_are_rejected(flag):
     """Use the existing canonical CLI pair instead of new duplicate spellings."""
-    from run_inference import main
+    from models.run_inference import main
 
     with patch("sys.argv", ["run_inference.py", "clip.wav", flag, "0.5"]), pytest.raises(SystemExit) as error:
         main()

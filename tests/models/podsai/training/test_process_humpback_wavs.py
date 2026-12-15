@@ -45,10 +45,10 @@ def test_process_external_humpback_wavs_keeps_humpback_and_skips_short_noise(
         out_path.parent.mkdir(parents=True, exist_ok=True)
         out_path.write_bytes(b"segment")
 
-    monkeypatch.setattr("process_humpback_wavs.ffmpeg.probe", fake_probe)
-    monkeypatch.setattr("process_humpback_wavs.ffmpeg.input", fake_input)
-    monkeypatch.setattr("process_humpback_wavs.ffmpeg.output", fake_output)
-    monkeypatch.setattr("process_humpback_wavs.ffmpeg.run", fake_run)
+    monkeypatch.setattr("models.podsai.training.process_humpback_wavs.ffmpeg.probe", fake_probe)
+    monkeypatch.setattr("models.podsai.training.process_humpback_wavs.ffmpeg.input", fake_input)
+    monkeypatch.setattr("models.podsai.training.process_humpback_wavs.ffmpeg.output", fake_output)
+    monkeypatch.setattr("models.podsai.training.process_humpback_wavs.ffmpeg.run", fake_run)
 
     process_external_humpback_wavs(external_dir, output_root, segment_duration=3)
 

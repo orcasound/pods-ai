@@ -12,7 +12,7 @@ import soundfile as sf
 
 def test_factory_rejects_removed_model_type():
     """The model factory rejects model types that are no longer supported."""
-    from model_inference import get_model_inference
+    from models.model_inference import get_model_inference
 
     with pytest.raises(ValueError, match="Unknown model type"):
         get_model_inference(model_type="fastai")
@@ -20,9 +20,9 @@ def test_factory_rejects_removed_model_type():
 
 def test_onnx_factory_treats_unset_aggregation_options_as_omitted():
     """Explicit None defaults must not leak unsupported kwargs into ONNX."""
-    from model_inference import get_model_inference
+    from models.model_inference import get_model_inference
 
-    with patch("podsai_onnx_inference.get_podsai_onnx_inference") as factory:
+    with patch("models.podsai.podsai_onnx_inference.get_podsai_onnx_inference") as factory:
         result = get_model_inference(
             model_path="model.onnx", model_type="podsai", threshold=0.7,
             aggregation_strategy=None, mean_top_k=None, segment_threshold=None,
@@ -35,10 +35,10 @@ def test_onnx_factory_treats_unset_aggregation_options_as_omitted():
 
 def test_orcahello_factory_forwards_model_revision():
     """The generic model factory forwards revisions to the OrcaHello loader."""
-    from model_inference import get_model_inference
+    from models.model_inference import get_model_inference
 
     revision = "0123456789abcdef0123456789abcdef01234567"
-    with patch("orcahello_inference.get_orcahello_srkw_inference") as factory:
+    with patch("models.orcahello.orcahello_inference.get_orcahello_srkw_inference") as factory:
         get_model_inference(
             model_path="orcasound/orcahello-srkw-detector-v1",
             model_type="orcahello",
@@ -52,12 +52,12 @@ def test_orcahello_factory_forwards_model_revision():
 
 def test_onnx_factory_forwards_extractor_and_revision():
     """The ONNX backend receives the extractor and HF revision options."""
-    from model_inference import get_model_inference
+    from models.model_inference import get_model_inference
 
     factory = MagicMock()
     with patch.dict(
         "sys.modules",
-        {"podsai_onnx_inference": SimpleNamespace(
+        {"models.podsai.podsai_onnx_inference": SimpleNamespace(
             get_podsai_onnx_inference=factory
         )},
     ):
@@ -85,7 +85,7 @@ def test_onnx_factory_forwards_extractor_and_revision():
 ])
 def test_onnx_factory_rejects_unsupported_aggregation_options(option, value):
     """Unsupported options must fail before an ONNX model can be loaded."""
-    from model_inference import get_model_inference
+    from models.model_inference import get_model_inference
 
     with pytest.raises(ValueError, match=option):
         get_model_inference("model.onnx", **{option: value})
@@ -93,7 +93,7 @@ def test_onnx_factory_rejects_unsupported_aggregation_options(option, value):
 
 def test_orcahello_loader_passes_revision_only_for_hub_models(tmp_path):
     """Only Hub model loads receive a requested revision."""
-    from orcahello_inference import OrcaHelloSRKWInference
+    from models.orcahello.orcahello_inference import OrcaHelloSRKWInference
 
     calls = []
 
@@ -120,7 +120,7 @@ def test_orcahello_loader_passes_revision_only_for_hub_models(tmp_path):
 
     revision = "0123456789abcdef0123456789abcdef01234567"
     with patch(
-        "orcahello_inference._get_orcahello_classes",
+        "models.orcahello.orcahello_inference._get_orcahello_classes",
         return_value=(FakeDetector, FakeConfig),
     ):
         OrcaHelloSRKWInference("orcasound/model", model_revision=revision)
@@ -135,7 +135,7 @@ def test_orcahello_loader_passes_revision_only_for_hub_models(tmp_path):
     assert calls[2] == ("orcasound/model", {"config": {}})
 
 def test_orcahello_passes_aggregation_config_to_detector():
-    from orcahello_inference import (OrcaHelloSRKWInference, _get_orcahello_classes)
+    from models.orcahello.orcahello_inference import (OrcaHelloSRKWInference, _get_orcahello_classes)
 
     _, OrcaHelloConfig = _get_orcahello_classes()
 
@@ -163,7 +163,7 @@ def test_orcahello_passes_aggregation_config_to_detector():
             )
 
     with patch(
-        "orcahello_inference._get_orcahello_classes",
+        "models.orcahello.orcahello_inference._get_orcahello_classes",
         return_value=(FakeDetector, OrcaHelloConfig),
     ):
         model = OrcaHelloSRKWInference(
@@ -185,7 +185,7 @@ def test_orcahello_passes_aggregation_config_to_detector():
 
 def test_export_wave_file_closes_output_before_decoding(tmp_path):
     """An exported segment is fully readable before the next pipeline stage."""
-    from model_inference import export_wave_file
+    from models.model_inference import export_wave_file
     from pydub import AudioSegment
 
     source = tmp_path / "source.wav"

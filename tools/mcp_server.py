@@ -363,8 +363,8 @@ def compare_models_on_clip(
         try:
             # Lazy import — heavy ML deps only loaded when this tool is actually called.
             # Import inside the try/except so missing optional deps don't crash the entire tool.
-            from model_inference import get_model_inference
-            from LiveInferenceOrchestrator import is_positive_label
+            from models.model_inference import get_model_inference
+            from models.podsai.LiveInferenceOrchestrator import is_positive_label
             model = get_model_inference(
                 model_type=model_type,
                 model_path=model_path,

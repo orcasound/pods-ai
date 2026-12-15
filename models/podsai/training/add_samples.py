@@ -102,7 +102,7 @@ class DetectionInfo:
     notes: str
     tags: str
 
-
+# Move this to download_wavs.py since it is not PODS-AI specific.
 def parse_node_and_timestamp_from_filename(wav_file: str) -> tuple[str, str]:
     """
     Parse the hydrophone node name and PST timestamp from a WAV filename.

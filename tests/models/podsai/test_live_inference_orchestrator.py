@@ -185,7 +185,7 @@ def test_process_clip_uploads_utc_timestamp() -> None:
     )
 
 
-@patch("LiveInferenceOrchestrator.requests.get")
+@patch("models.podsai.LiveInferenceOrchestrator.requests.get")
 def test_orcasound_attributes_pulled_from_feed(mock_get) -> None:
     mock_response = Mock()
     mock_response.raise_for_status.return_value = None

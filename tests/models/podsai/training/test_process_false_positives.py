@@ -8,6 +8,7 @@ from unittest.mock import ANY, patch
 
 from lib.audio_utils import OrcaHelloDetection
 from lib.orcasite_feeds import OrcasiteFeed
+from models.podsai.training import process_false_positives as pfp_module
 from models.podsai.training.process_false_positives import (
     append_manual_samples,
     get_corrected_class,
@@ -143,12 +144,14 @@ class TestProcessFalsePositives:
     def test_uses_retrying_feed_fetcher(self, tmp_path):
         """Processing should use the shared retrying feed-fetch helper."""
         feed = _make_feed()
-        with patch(
-            "process_false_positives.get_orcasite_feeds_with_retry",
+        with patch.object(
+            pfp_module,
+            "get_orcasite_feeds_with_retry",
             return_value=[feed],
-        ) as mock_get_feeds, patch(
-            "process_false_positives.get_model_inference"
-        ), patch("process_false_positives.get_machine_detections", return_value=[]):
+        ) as mock_get_feeds, patch.object(
+            pfp_module,
+            "get_model_inference"
+        ), patch.object(pfp_module, "get_machine_detections", return_value=[]):
             summary = process_false_positives(
                 manual_samples_path=tmp_path / "manual_samples.csv",
                 output_dir=tmp_path / "segments",
@@ -187,14 +190,12 @@ class TestProcessFalsePositives:
         wav_path = tmp_path / "input.wav"
         wav_path.write_bytes(b"wav")
 
-        with patch("process_false_positives.get_model_inference") as mock_get_model, \
-             patch("process_false_positives.get_orcasite_feeds_with_retry", return_value=[feed]), \
-             patch("process_false_positives.get_machine_detections", return_value=[detection]), \
-             patch("process_false_positives.download_60s_audio_from_start", return_value=str(wav_path)) as mock_download, \
-             patch("process_false_positives.add_training_3s_samples") as mock_add_training, \
-             patch(
-                 "process_false_positives.add_testing_60s_sample",
-                 side_effect=add_testing_sample,
+        with patch.object(pfp_module, "get_model_inference") as mock_get_model, \
+             patch.object(pfp_module, "get_orcasite_feeds_with_retry", return_value=[feed]), \
+             patch.object(pfp_module, "get_machine_detections", return_value=[detection]), \
+             patch.object(pfp_module, "download_60s_audio_from_start", return_value=str(wav_path)) as mock_download, \
+             patch.object(pfp_module, "add_training_3s_samples") as mock_add_training, \
+             patch.object(pfp_module, "add_testing_60s_sample", side_effect=add_testing_sample,
              ) as mock_add_testing:
             mock_get_model.return_value.predict.return_value = {
                 "global_prediction_label": "resident",
@@ -270,11 +271,11 @@ class TestProcessFalsePositives:
         wav_path = tmp_path / "input.wav"
         wav_path.write_bytes(b"wav")
 
-        with patch("process_false_positives.get_model_inference") as mock_get_model, \
-             patch("process_false_positives.get_orcasite_feeds_with_retry", return_value=[feed]), \
-             patch("process_false_positives.get_machine_detections", return_value=[detection]), \
-             patch("process_false_positives.download_60s_audio_from_start", return_value=str(wav_path)), \
-             patch("process_false_positives.add_testing_60s_sample", return_value=testing_row):
+        with patch.object(pfp_module, "get_model_inference") as mock_get_model, \
+             patch.object(pfp_module, "get_orcasite_feeds_with_retry", return_value=[feed]), \
+             patch.object(pfp_module, "get_machine_detections", return_value=[detection]), \
+             patch.object(pfp_module, "download_60s_audio_from_start", return_value=str(wav_path)), \
+             patch.object(pfp_module, "add_testing_60s_sample", return_value=testing_row):
             mock_get_model.return_value.predict.return_value = {
                 "global_prediction_label": "resident",
                 "global_confidence": 0.91,
@@ -310,11 +311,11 @@ class TestProcessFalsePositives:
         wav_path = tmp_path / "input.wav"
         wav_path.write_bytes(b"wav")
 
-        with patch("process_false_positives.get_model_inference") as mock_get_model, \
-             patch("process_false_positives.get_orcasite_feeds_with_retry", return_value=[feed]), \
-             patch("process_false_positives.get_machine_detections", return_value=[detection]), \
-             patch("process_false_positives.download_60s_audio_from_start", return_value=str(wav_path)), \
-             patch("process_false_positives.add_testing_60s_sample") as mock_add_testing:
+        with patch.object(pfp_module, "get_model_inference") as mock_get_model, \
+             patch.object(pfp_module, "get_orcasite_feeds_with_retry", return_value=[feed]), \
+             patch.object(pfp_module, "get_machine_detections", return_value=[detection]), \
+             patch.object(pfp_module, "download_60s_audio_from_start", return_value=str(wav_path)), \
+             patch.object(pfp_module, "add_testing_60s_sample") as mock_add_testing:
             mock_get_model.return_value.predict.return_value = {
                 "global_prediction_label": "water",
                 "global_confidence": 0.91,
@@ -358,12 +359,12 @@ class TestProcessFalsePositives:
             "StartTimestamp": "2025_01_01_04_00_00_PST",
             "URI": "https://example.com/training",
         }
-        with patch("process_false_positives.DEFAULT_TESTING_SAMPLES_CSV", str(testing_path)), \
-             patch("process_false_positives.get_model_inference") as get_model, \
-             patch("process_false_positives.get_orcasite_feeds_with_retry", return_value=[feed]), \
-             patch("process_false_positives.get_machine_detections", return_value=[detection]), \
-             patch("process_false_positives.download_60s_audio_from_start", return_value=str(wav_path)) as mock_download, \
-             patch("process_false_positives.add_training_3s_samples", return_value=[segment]):
+        with patch.object(pfp_module, "DEFAULT_TESTING_SAMPLES_CSV", str(testing_path)), \
+             patch.object(pfp_module, "get_model_inference") as get_model, \
+             patch.object(pfp_module, "get_orcasite_feeds_with_retry", return_value=[feed]), \
+             patch.object(pfp_module, "get_machine_detections", return_value=[detection]), \
+             patch.object(pfp_module, "download_60s_audio_from_start", return_value=str(wav_path)) as mock_download, \
+             patch.object(pfp_module, "add_training_3s_samples", return_value=[segment]):
             get_model.return_value.predict.return_value = {"global_prediction_label": "resident"}
             summary = process_false_positives(
                 manual_samples_path=tmp_path / "manual.csv",
@@ -397,12 +398,11 @@ class TestProcessFalsePositives:
             encoding="utf-8",
         )
 
-        with patch("process_false_positives.get_model_inference") as mock_get_model, \
-             patch("process_false_positives.get_orcasite_feeds_with_retry", return_value=[feed]), \
-             patch("process_false_positives.get_machine_detections", return_value=[detection]), \
-             patch("process_false_positives.download_60s_audio_from_start", return_value=str(wav_path)), \
-             patch(
-                 "process_false_positives.add_training_3s_samples",
+        with patch.object(pfp_module, "get_model_inference") as mock_get_model, \
+             patch.object(pfp_module, "get_orcasite_feeds_with_retry", return_value=[feed]), \
+             patch.object(pfp_module, "get_machine_detections", return_value=[detection]), \
+             patch.object(pfp_module, "download_60s_audio_from_start", return_value=str(wav_path)), \
+             patch.object(pfp_module, "add_training_3s_samples",
                  return_value=[
                      {
                          "Category": "resident",
@@ -480,12 +480,11 @@ class TestProcessFalsePositives:
         wav_path.write_bytes(b"wav")
         manual_samples_path = tmp_path / "manual_samples.csv"
 
-        with patch("process_false_positives.get_model_inference") as mock_get_model, \
-             patch("process_false_positives.get_orcasite_feeds_with_retry", return_value=[feed]), \
-             patch("process_false_positives.get_machine_detections", return_value=[detection]), \
-             patch("process_false_positives.download_60s_audio_from_start", return_value=str(wav_path)), \
-             patch(
-                 "process_false_positives.add_training_3s_samples",
+        with patch.object(pfp_module, "get_model_inference") as mock_get_model, \
+             patch.object(pfp_module, "get_orcasite_feeds_with_retry", return_value=[feed]), \
+             patch.object(pfp_module, "get_machine_detections", return_value=[detection]), \
+             patch.object(pfp_module, "download_60s_audio_from_start", return_value=str(wav_path)), \
+             patch.object(pfp_module, "add_training_3s_samples",
                  return_value=[
                      {
                          "Category": "resident",
@@ -542,12 +541,11 @@ class TestProcessFalsePositives:
         wav_path.write_bytes(b"wav")
         manual_samples_path = tmp_path / "manual_samples.csv"
 
-        with patch("process_false_positives.get_model_inference") as mock_get_model, \
-             patch("process_false_positives.get_orcasite_feeds_with_retry", return_value=[feed]), \
-             patch("process_false_positives.get_machine_detections", return_value=[detection]), \
-             patch("process_false_positives.download_60s_audio_from_start", return_value=str(wav_path)), \
-             patch(
-                 "process_false_positives.add_training_3s_samples",
+        with patch.object(pfp_module, "get_model_inference") as mock_get_model, \
+             patch.object(pfp_module, "get_orcasite_feeds_with_retry", return_value=[feed]), \
+             patch.object(pfp_module, "get_machine_detections", return_value=[detection]), \
+             patch.object(pfp_module, "download_60s_audio_from_start", return_value=str(wav_path)), \
+             patch.object(pfp_module, "add_training_3s_samples",
                  return_value=[
                      {
                          "Category": "transient",
@@ -630,15 +628,13 @@ class TestProcessFalsePositives:
         wav_path.write_bytes(b"wav")
         manual_samples_path = tmp_path / "manual_samples.csv"
 
-        with patch("process_false_positives.get_model_inference") as mock_get_model, \
-             patch("process_false_positives.get_orcasite_feeds_with_retry", return_value=[feed]), \
-             patch(
-                 "process_false_positives.get_machine_detections",
+        with patch.object(pfp_module, "get_model_inference") as mock_get_model, \
+             patch.object(pfp_module, "get_orcasite_feeds_with_retry", return_value=[feed]), \
+             patch.object(pfp_module, "get_machine_detections",
                  return_value=[next_detection, failed_detection],
              ), \
-             patch("process_false_positives.download_60s_audio_from_start", return_value=str(wav_path)), \
-             patch(
-                 "process_false_positives.add_training_3s_samples",
+             patch.object(pfp_module, "download_60s_audio_from_start", return_value=str(wav_path)), \
+             patch.object(pfp_module, "add_training_3s_samples",
                  side_effect=[
                      RuntimeError("decode error"),
                      [
@@ -696,15 +692,13 @@ class TestProcessFalsePositives:
         wav_path.write_bytes(b"wav")
         manual_samples_path = tmp_path / "manual_samples.csv"
 
-        with patch("process_false_positives.get_model_inference") as mock_get_model, \
-             patch("process_false_positives.get_orcasite_feeds_with_retry", return_value=[feed]), \
-             patch(
-                 "process_false_positives.get_machine_detections",
+        with patch.object(pfp_module, "get_model_inference") as mock_get_model, \
+             patch.object(pfp_module, "get_orcasite_feeds_with_retry", return_value=[feed]), \
+             patch.object(pfp_module, "get_machine_detections",
                  return_value=[matching_detection, non_matching_detection],
              ), \
-             patch("process_false_positives.download_60s_audio_from_start", return_value=str(wav_path)), \
-             patch(
-                 "process_false_positives.add_training_3s_samples",
+             patch.object(pfp_module, "download_60s_audio_from_start", return_value=str(wav_path)), \
+             patch.object(pfp_module, "add_training_3s_samples",
                  return_value=[
                      {
                          "Category": "resident",
@@ -761,10 +755,9 @@ class TestProcessFalsePositives:
         )
         manual_samples_path = tmp_path / "manual_samples.csv"
 
-        with patch("process_false_positives.get_model_inference"), \
-             patch("process_false_positives.get_orcasite_feeds_with_retry", return_value=[feed]), \
-             patch(
-                 "process_false_positives.get_machine_detections",
+        with patch.object(pfp_module, "get_model_inference"), \
+             patch.object(pfp_module, "get_orcasite_feeds_with_retry", return_value=[feed]), \
+             patch.object(pfp_module, "get_machine_detections",
                  return_value=[confirmed, unreviewed, out_of_range],
              ):
             summary = process_false_positives(

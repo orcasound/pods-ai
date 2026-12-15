@@ -79,7 +79,7 @@ class TestMCPServer(unittest.TestCase):
         with self.assertRaises(ValueError):
             _validate_node_name("")
 
-    @patch("mcp_server.get_orcasite_feeds_with_retry")
+    @patch("tools.mcp_server.get_orcasite_feeds_with_retry")
     def test_list_hydrophones(self, mock_feeds):
         """Return hydrophone metadata from Orcasite feeds."""
         mock_feeds.return_value = [
@@ -101,7 +101,7 @@ class TestMCPServer(unittest.TestCase):
         self.assertEqual(result[0]["name"], "Station 1")
         self.assertEqual(result[0]["node_name"], "node_1")
 
-    @patch("mcp_server.get_orcasite_feeds_with_retry")
+    @patch("tools.mcp_server.get_orcasite_feeds_with_retry")
     @patch("requests.get")
     def test_get_recent_detections(self, mock_get, mock_feeds):
         """Filter recent detections using the feed API."""
@@ -142,7 +142,7 @@ class TestMCPServer(unittest.TestCase):
         _, kwargs = mock_get.call_args
         self.assertIn("feed_123", kwargs["params"]["filter[feed_id]"])
 
-    @patch("mcp_server.s3_utils.get_all_folders")
+    @patch("tools.mcp_server.s3_utils.get_all_folders")
     def test_list_s3_recordings(self, mock_get_all_folders):
         """List S3 recording folders through the shared utility."""
         mock_get_all_folders.return_value = ["1700000000", "1700000060"]
@@ -154,7 +154,7 @@ class TestMCPServer(unittest.TestCase):
             "audio-orcasound-net", "node_1/hls/"
         )
 
-    @patch("mcp_server.s3_utils.get_all_folders")
+    @patch("tools.mcp_server.s3_utils.get_all_folders")
     def test_empty_s3_listing_keeps_message_off_stdout(self, mock_get_all_folders):
         """Keep shared S3 diagnostics off the MCP JSON-RPC output stream."""
         def print_empty_listing(*args):
@@ -173,7 +173,7 @@ class TestMCPServer(unittest.TestCase):
         self.assertEqual(stdout.getvalue(), "")
         self.assertIn("No content returned", stderr.getvalue())
 
-    @patch("mcp_server.s3_utils.get_all_folders")
+    @patch("tools.mcp_server.s3_utils.get_all_folders")
     def test_list_s3_recordings_supports_date_prefix(self, mock_get_all_folders):
         """Filter S3 recording folders by the requested timestamp prefix."""
         mock_get_all_folders.return_value = ["1700000000", "1740000000"]
@@ -184,8 +184,8 @@ class TestMCPServer(unittest.TestCase):
             "audio-orcasound-net", "node_1/hls/174"
         )
 
-    @patch("mcp_server._read_csv")
-    @patch("mcp_server.Path.exists")
+    @patch("tools.mcp_server._read_csv")
+    @patch("tools.mcp_server.Path.exists")
     def test_get_sample_stats(self, mock_exists, mock_read):
         """Summarize sample counts by category and station."""
         mock_exists.return_value = True
@@ -202,9 +202,9 @@ class TestMCPServer(unittest.TestCase):
         self.assertEqual(result["by_station"]["node_1"]["whale"], 1)
         self.assertEqual(result["by_station"]["node_1"]["vessel"], 1)
 
-    @patch("mcp_server._read_csv")
-    @patch("mcp_server.Path.exists")
-    @patch("mcp_server.get_recent_detections")
+    @patch("tools.mcp_server._read_csv")
+    @patch("tools.mcp_server.Path.exists")
+    @patch("tools.mcp_server.get_recent_detections")
     def test_find_unlabeled_detections(self, mock_get_det, mock_exists, mock_read):
         """Find detections that are absent from local sample manifests."""
         mock_exists.return_value = True
@@ -348,9 +348,9 @@ class TestMCPServer(unittest.TestCase):
             self.assertGreater(result["size_bytes"], 0)
             self.assertEqual(mock_module.write_spectrogram.call_args.args[0], wav_path)
 
-    @patch("model_inference.get_model_inference")
-    @patch("mcp_server.Path.exists")
-    @patch("mcp_server.Path.is_absolute")
+    @patch("models.model_inference.get_model_inference")
+    @patch("tools.mcp_server.Path.exists")
+    @patch("tools.mcp_server.Path.is_absolute")
     def test_compare_models_on_clip(self, mock_abs, mock_exists, mock_get_model):
         """Return results from the configured inference backends."""
         mock_abs.return_value = True
@@ -368,7 +368,7 @@ class TestMCPServer(unittest.TestCase):
         
         from mcp_server import compare_models_on_clip
         # Need to mock the Path suffix as well.
-        with patch("mcp_server.Path.suffix", new_callable=unittest.mock.PropertyMock) as mock_suffix:
+        with patch("tools.mcp_server.Path.suffix", new_callable=unittest.mock.PropertyMock) as mock_suffix:
             mock_suffix.return_value = ".wav"
             result = compare_models_on_clip("/abs/path/test.wav")
         
@@ -377,9 +377,9 @@ class TestMCPServer(unittest.TestCase):
         self.assertEqual(result["details"]["podsai"]["global_prediction_labels"], ["resident"])
         self.assertTrue(result["models_agree"])
 
-    @patch("model_inference.get_model_inference")
-    @patch("mcp_server.Path.exists", return_value=True)
-    @patch("mcp_server.Path.is_absolute", return_value=True)
+    @patch("models.model_inference.get_model_inference")
+    @patch("tools.mcp_server.Path.exists", return_value=True)
+    @patch("tools.mcp_server.Path.is_absolute", return_value=True)
     def test_compare_models_negative_legacy_result_has_empty_positive_labels(
         self, mock_abs, mock_exists, mock_get_model
     ):
@@ -392,17 +392,17 @@ class TestMCPServer(unittest.TestCase):
         }
         mock_get_model.return_value = mock_model
 
-        from mcp_server import compare_models_on_clip
+        from tools.mcp_server import compare_models_on_clip
 
-        with patch("mcp_server.Path.suffix", new_callable=unittest.mock.PropertyMock) as mock_suffix:
+        with patch("tools.mcp_server.Path.suffix", new_callable=unittest.mock.PropertyMock) as mock_suffix:
             mock_suffix.return_value = ".wav"
             result = compare_models_on_clip("/abs/path/test.wav")
 
         self.assertEqual(result["details"]["podsai"]["global_prediction_labels"], [])
 
-    @patch("model_inference.get_model_inference")
-    @patch("mcp_server.Path.exists", return_value=True)
-    @patch("mcp_server.Path.is_absolute", return_value=True)
+    @patch("models.model_inference.get_model_inference")
+    @patch("tools.mcp_server.Path.exists", return_value=True)
+    @patch("tools.mcp_server.Path.is_absolute", return_value=True)
     def test_compare_models_propagates_inference_error(
         self, mock_abs, mock_exists, mock_get_model
     ):
@@ -411,18 +411,18 @@ class TestMCPServer(unittest.TestCase):
         mock_model.predict.return_value = {"error": "LibsndfileError: System error"}
         mock_get_model.return_value = mock_model
 
-        from mcp_server import compare_models_on_clip
+        from tools.mcp_server import compare_models_on_clip
 
-        with patch("mcp_server.Path.suffix", new_callable=unittest.mock.PropertyMock) as mock_suffix:
+        with patch("tools.mcp_server.Path.suffix", new_callable=unittest.mock.PropertyMock) as mock_suffix:
             mock_suffix.return_value = ".wav"
             result = compare_models_on_clip("/abs/path/test.wav")
 
         self.assertIn("error", result["details"]["podsai"])
         self.assertIn("LibsndfileError", result["details"]["podsai"]["error"])
 
-    @patch("mcp_server.find_unlabeled_detections")
+    @patch("tools.mcp_server.find_unlabeled_detections")
     @patch("builtins.open", new_callable=unittest.mock.mock_open)
-    @patch("mcp_server.csv.DictWriter")
+    @patch("tools.mcp_server.csv.DictWriter")
     def test_export_unlabeled_to_csv(self, mock_writer, mock_open, mock_find):
         """Export unlabeled detections to a CSV file."""
         mock_find.return_value = {
@@ -431,7 +431,7 @@ class TestMCPServer(unittest.TestCase):
             ]
         }
         
-        from mcp_server import export_unlabeled_to_csv
+        from tools.mcp_server import export_unlabeled_to_csv
         result = export_unlabeled_to_csv("node_1", "test.csv")
         
         self.assertIn("Successfully created dataset", result)
@@ -440,7 +440,7 @@ class TestMCPServer(unittest.TestCase):
 
     def test_export_unlabeled_to_csv_invalid_inputs(self):
         """Reject invalid options for CSV export."""
-        from mcp_server import export_unlabeled_to_csv
+        from tools.mcp_server import export_unlabeled_to_csv
 
         # Invalid node name.
         with self.assertRaises(ValueError):
@@ -466,11 +466,11 @@ class TestMCPServer(unittest.TestCase):
 class TestDualHandshake(unittest.TestCase):
     """Tests for run_dual_handshake() function."""
 
-    @patch("mcp_server.sys.platform", "win32")
-    @patch("mcp_server.msvcrt.kbhit")
-    @patch("mcp_server.time.sleep")
-    @patch("mcp_server.sys.stdin")
-    @patch("mcp_server.sys.stdout")
+    @patch("tools.mcp_server.sys.platform", "win32")
+    @patch("tools.mcp_server.msvcrt.kbhit")
+    @patch("tools.mcp_server.time.sleep")
+    @patch("tools.mcp_server.sys.stdin")
+    @patch("tools.mcp_server.sys.stdout")
     def test_client_initiated_handshake_windows(self, mock_stdout, mock_stdin, mock_sleep, mock_kbhit):
         """Test Claude Desktop scenario on Windows: client sends first message."""
         mock_mcp = MagicMock()
@@ -501,10 +501,10 @@ class TestDualHandshake(unittest.TestCase):
         # Verify sys.stdin was replaced with PrependedStdin wrapper.
         self.assertNotEqual(sys.stdin, mock_stdin)
 
-    @patch("mcp_server.sys.platform", "linux")
-    @patch("mcp_server.select.select")
-    @patch("mcp_server.sys.stdin")
-    @patch("mcp_server.sys.stdout")
+    @patch("tools.mcp_server.sys.platform", "linux")
+    @patch("tools.mcp_server.select.select")
+    @patch("tools.mcp_server.sys.stdin")
+    @patch("tools.mcp_server.sys.stdout")
     def test_client_initiated_handshake_unix(self, mock_stdout, mock_stdin, mock_select):
         """Test Claude Desktop scenario on Unix: client sends first message."""
         mock_mcp = MagicMock()
@@ -536,11 +536,11 @@ class TestDualHandshake(unittest.TestCase):
         # Verify run was called.
         mock_mcp.run.assert_called_once()
 
-    @patch("mcp_server.sys.platform", "win32")
-    @patch("mcp_server.msvcrt.kbhit")
-    @patch("mcp_server.time.sleep")
-    @patch("mcp_server.sys.stdin")
-    @patch("mcp_server.sys.stdout")
+    @patch("tools.mcp_server.sys.platform", "win32")
+    @patch("tools.mcp_server.msvcrt.kbhit")
+    @patch("tools.mcp_server.time.sleep")
+    @patch("tools.mcp_server.sys.stdin")
+    @patch("tools.mcp_server.sys.stdout")
     def test_server_initiated_handshake_windows(self, mock_stdout, mock_stdin, mock_sleep, mock_kbhit):
         """Test Visual Studio scenario on Windows: server must initiate handshake."""
         mock_mcp = MagicMock()
@@ -569,10 +569,10 @@ class TestDualHandshake(unittest.TestCase):
         # Verify FastMCP.run() was called.
         mock_mcp.run.assert_called_once()
 
-    @patch("mcp_server.sys.platform", "linux")
-    @patch("mcp_server.select.select")
-    @patch("mcp_server.sys.stdin")
-    @patch("mcp_server.sys.stdout")
+    @patch("tools.mcp_server.sys.platform", "linux")
+    @patch("tools.mcp_server.select.select")
+    @patch("tools.mcp_server.sys.stdin")
+    @patch("tools.mcp_server.sys.stdout")
     def test_server_initiated_handshake_unix(self, mock_stdout, mock_stdin, mock_select):
         """Test Visual Studio scenario on Unix: server must initiate handshake."""
         mock_mcp = MagicMock()
@@ -597,11 +597,11 @@ class TestDualHandshake(unittest.TestCase):
         # Verify FastMCP.run() was called.
         mock_mcp.run.assert_called_once()
 
-    @patch("mcp_server.sys.platform", "win32")
-    @patch("mcp_server.msvcrt.kbhit")
-    @patch("mcp_server.time.sleep")
-    @patch("mcp_server.sys.stdin")
-    @patch("mcp_server.sys.stdout")
+    @patch("tools.mcp_server.sys.platform", "win32")
+    @patch("tools.mcp_server.msvcrt.kbhit")
+    @patch("tools.mcp_server.time.sleep")
+    @patch("tools.mcp_server.sys.stdin")
+    @patch("tools.mcp_server.sys.stdout")
     def test_server_handshake_message_format(self, mock_stdout, mock_stdin, mock_sleep, mock_kbhit):
         """Test that server-initiated message has correct JSON-RPC format."""
         mock_mcp = MagicMock()
@@ -625,11 +625,11 @@ class TestDualHandshake(unittest.TestCase):
         self.assertIn("params", message)
         self.assertEqual(message["params"]["protocolVersion"], "2024-11-05")
 
-    @patch("mcp_server.sys.platform", "win32")
-    @patch("mcp_server.msvcrt.kbhit")
-    @patch("mcp_server.time.sleep")
-    @patch("mcp_server.sys.stdin")
-    @patch("mcp_server.sys.stdout")
+    @patch("tools.mcp_server.sys.platform", "win32")
+    @patch("tools.mcp_server.msvcrt.kbhit")
+    @patch("tools.mcp_server.time.sleep")
+    @patch("tools.mcp_server.sys.stdin")
+    @patch("tools.mcp_server.sys.stdout")
     def test_client_message_with_whitespace(self, mock_stdout, mock_stdin, mock_sleep, mock_kbhit):
         """Test that whitespace-only input is ignored (triggers server init)."""
         mock_mcp = MagicMock()
