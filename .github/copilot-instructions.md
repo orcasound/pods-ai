@@ -16,55 +16,57 @@ pods-ai/
 │   └── workflows/
 │       ├── check_csv.yml                          # CI: regenerates and validates detections.csv
 │       ├── check-markdown-links.yml               # CI: checks Markdown files for broken links
-│       ├── generate_model_comparison.yml           # Regenerates model comparison and README.md
+│       ├── generate_model_comparison.yml          # Regenerates model comparison and README.md
 │       ├── LiveInferenceSystem.yaml               # CI: build and smoke-test the Docker container
 │       ├── LiveInferenceSystem-deploy.yaml        # CD: push container image to ACR on tag
 │       ├── LiveInferenceSystem-deploy-configmaps.yaml  # CD: apply K8s configmaps on change
 │       ├── validate-readme.yml                    # CI: verifies README.md is generated from its inputs
 │       └── validate-yaml.yml                      # CI: yamllint on all YAML files
+├── evaluation/
+│   └── compare_models.py         # Compare model performance on testing data
 ├── external/                     # Git submodules such as OrcaHello
+├── lib/
+│   ├── audio_utils.py            # Shared audio helpers
+│   └── orcasite_feeds.py         # Orcasite feed helpers
 ├── LiveInferenceSystem/          # Docker container for live inference (mirrors OrcaHello's InferenceSystem/)
 │   ├── Dockerfile                # Container definition (build from repo root)
 │   ├── .dockerignore
 │   ├── pyproject.toml            # Production Python dependencies (uses uv)
 │   ├── uv.lock                   # Locked dependency versions
 │   ├── deploy/                   # Kubernetes manifests for each hydrophone location
-│   │   ├── <location>.yaml          # Deployment spec
+│   │   ├── <location>.yaml       # Deployment spec
 │   │   └── <location>-configmap.yaml  # Hydrophone-specific orchestrator config
 │   └── tests/
 │       └── orch_configs/         # Orchestrator config files for smoke tests
 │           └── LiveHLS/
-├── output/                       # Generated CSV, WAV, PNG, and model artifacts
-├── tests/                        # Pytest test suite
+├── models/
+│   ├── model_inference.py          # Common inference interface
+│   ├── orcahello
+│   │   └── orcahello_inference.py          # OrcaHello inference adapter
+│   ├── podsai/
+│   │   ├── LiveInferenceOrchestrator.py    # Live HLS inference loop (entry point for Docker container)
+│   │   ├── podsai_inference.py             # PODS-AI inference adapter
+│   │   └── training/
+│   │       ├── add_samples.py              # Segment and label new samples
+│   │       ├── manual_samples_utils.py     # Shared manual-sample CSV helpers
+│   │       ├── process_false_negatives.py  # Helper to review false negatives
+│   │       ├── process_false_positives.py  # Helper to review false positives
+│   │       ├── process_humpback_wavs.py    # Step 2: process humpback source files
+│   │       └── train_podsai_model.py       # Train a PODS-AI model
+│   └── run_inference.py            # Run model inference on a WAV file
+├── output/                         # Generated CSV, WAV, PNG, and model artifacts
+├── tests/                          # Pytest test suite
 ├── LICENSE
-├── README.md                     # User and contributor documentation
-├── README.md.template            # README source with a model comparison placeholder
-├── pods-ai.pyproj                # Visual Studio Python project metadata
-├── pods-ai.sln                   # Visual Studio solution
+├── README.md                       # User and contributor documentation
+├── README.md.template              # README source with a model comparison placeholder
+├── pods-ai.pyproj                  # Visual Studio Python project metadata
+├── pods-ai.sln                     # Visual Studio solution
 ├── requirements.txt
-└── src/
-    ├── add_samples.py              # Segment and label new samples
-    ├── audio_utils.py              # Shared audio helpers
+└── tools/
     ├── build-readme.py             # Generate README.md from its template and model comparison
-    ├── compare_models.py           # Compare model performance on testing data
     ├── download_wavs.py            # Step 4: download wav files
-    ├── extract_training_samples.py # Step 3: detections.csv → initial training/testing samples
-    ├── get_best_timestamp.py       # Timestamp correction helper
-    ├── LiveInferenceOrchestrator.py  # Live HLS inference loop (entry point for Docker container)
-    ├── merge_training_samples.py   # Step 4: initial/manual samples → training samples
-    ├── make_csv.py                 # Step 1: query APIs → detections.csv
     ├── make_spectrograms.py        # Step 6: wav → PNG spectrograms
-    ├── manual_samples_utils.py     # Shared manual-sample CSV helpers
-    ├── model_inference.py          # Common inference interface
-    ├── orcahello_inference.py      # OrcaHello inference adapter
-    ├── orcasite_feeds.py           # Orcasite feed helpers
-    ├── podsai_inference.py         # PODS-AI inference adapter
-    ├── process_false_negatives.py  # Helper to review false negatives
-    ├── process_false_positives.py  # Helper to review false positives
-    ├── process_humpback_wavs.py    # Step 2: process humpback source files
-    ├── run_inference.py            # Run model inference on a WAV file
-    ├── spectrogram_visualizer.py   # Spectrogram helper
-    └── train_podsai_model.py       # Train a PODS-AI model
+    └── spectrogram_visualizer.py   # Spectrogram helper
 ```
 
 ## Data Sources
@@ -94,7 +96,7 @@ During pull request review:
 
 ## pods-ai Pipeline
 
-The scripts in `src/` are meant to be run in order:
+The scripts in the repository are meant to be run in order:
 
 1. `make_csv.py` – Queries Orcasite and OrcaHello APIs; writes `output/csv/detections.csv`.
 2. `process_humpback_wavs.py` – Processes humpback signal files from `signals-humpback_*.wav`; extracts 2-second segments.
@@ -114,7 +116,7 @@ Classification kinds: `tp_human_only`, `tp_machine_only`, `fp_machine_only`, `tp
 - **LiveInferenceSystem-deploy.yaml** – Triggered by a `LiveInferenceSystem.v#.#.#` tag push; builds and pushes the container image to `orcaconservancycr.azurecr.io/pods-ai-live-inference-system`.
 - **LiveInferenceSystem-deploy-configmaps.yaml** – Triggered when `LiveInferenceSystem/deploy/*-configmap.yaml` files change on `main`; applies updated configmaps and restarts the affected deployments via `kubectl`.
 - **generate_model_comparison.yml** – Runs model comparisons in parallel for `orcahello`, `oldpodsai`, and `podsai`, then aggregates their artifacts and regenerates `README.md` from `README.md.template` and `model-comparison-*.txt`.
-- **validate-readme.yml** – Runs on PRs changing `README.md.template` or `model-comparison-*.txt` and verifies that `README.md` matches `python src/build-readme.py`.
+- **validate-readme.yml** – Runs on PRs changing `README.md.template` or `model-comparison-*.txt` and verifies that `README.md` matches `python tools/build-readme.py`.
 - **validate-yaml.yml** – Runs `yamllint` against all YAML files using the rules in `.yamllint.yml` (line-length disabled, truthy check-keys disabled).
 - **dependabot.yml** – Weekly updates for GitHub Actions dependencies.
 - **renovate.json** – Tracks additional dependency updates, including the pinned PODS-AI test model revision.
@@ -123,7 +125,7 @@ Classification kinds: `tp_human_only`, `tp_machine_only`, `fp_machine_only`, `tp
 
 `LiveInferenceSystem/` mirrors the structure of OrcaHello's `InferenceSystem/` and packages the live inference orchestrator as a Docker container for AKS deployment.
 
-- **Docker build context**: repo root (not `LiveInferenceSystem/`), so the Dockerfile accesses both `src/` and `external/orca-hls-utils/src/orca_hls_utils/`.
+- **Docker build context**: repo root (not `LiveInferenceSystem/`), so the Dockerfile accesses both local scripts and `external/orca-hls-utils/src/orca_hls_utils/`.
 - **Container image name**: `pods-ai-live-inference-system` (different from OrcaHello's `live-inference-system` to allow side-by-side coexistence).
 - **K8s deployment name**: `pods-ai-inference-system` (different from OrcaHello's `inference-system`); both share the same namespaces (e.g. `bush-point`, `orcasound-lab`).
 - **ConfigMap name**: `pods-ai-hydrophone-configs` (mounted at `/config/config.yml`).

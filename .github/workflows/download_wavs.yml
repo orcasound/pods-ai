@@ -12,10 +12,10 @@ on:
       - output/csv/testing_60s_samples.csv
       - output/csv/dclde_60s_samples.csv
       - .github/workflows/download_wavs.yml
-      - src/download_wavs.py
-      - src/add_samples.py
-      - src/audio_utils.py
-      - src/model_revisions.py
+      - tools/download_wavs.py
+      - models/podsai/training/add_samples.py
+      - libs/audio_utils.py
+      - models/podsai/model_revisions.py
       - external/orca-hls-utils
   workflow_dispatch:
 
@@ -115,7 +115,7 @@ jobs:
         env:
           WAV_WORKTREE_DIR: ${{ github.workspace }}/${{ env.WAV_CACHE_PATH }}
           WAV_CACHE_DIR: ${{ github.workspace }}/${{ env.WAV_CACHE_PATH }}
-        run: python src/download_wavs.py
+        run: python tools/download_wavs.py
 
       - name: Commit and push WAV cache updates
         if: steps.detect.outputs.should_run == 'true'

@@ -67,15 +67,15 @@ jobs:
 
       - name: Download WAV files
         run: |
-          python src/download_wavs.py
+          python tools/download_wavs.py
 
       - name: Process humpback signal wavs
         run: |
-          python src/process_humpback_wavs.py
+          python mopdels/podsai/training/process_humpback_wavs.py
 
       - name: Train model
         run: >
-          python src/train_podsai_model.py
+          python mopdels/podsai/training/train_podsai_model.py
           --output_dir ${{ inputs.output_dir }}
           --epochs ${{ inputs.epochs }}
           --batch_size ${{ inputs.batch_size }}
