@@ -44,8 +44,8 @@
     <Compile Include="src\mcp_server.py" />
     <Compile Include="src\model_inference.py" />
     <Compile Include="src\model_revisions.py" />
-    <Compile Include="src\multispecies_cetacean_inference.py" />
-    <Compile Include="src\multispecies_cetacean_inference_full_spectrogram.py" />
+    <Compile Include="src\mcd_inference.py" />
+    <Compile Include="src\mcd_inference_full_spectrogram.py" />
     <Compile Include="src\orcahello_inference.py" />
     <Compile Include="src\orcasite_feeds.py" />
     <Compile Include="src\podsai_inference.py" />
