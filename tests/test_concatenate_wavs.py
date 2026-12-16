@@ -37,6 +37,7 @@ def test_concatenate_wavs_with_beeps_orders_files_and_no_trailing_beep(tmp_path:
 
 
 def test_multichannel_files_get_a_beep_on_every_channel(tmp_path: Path) -> None:
+    # Check the separator on all four channels without reordering the clip samples.
     sample_rate = 8000
     first = np.tile([0.1, 0.2, 0.3, 0.4], (400, 1)).astype(np.float32)
     second = -first
@@ -53,6 +54,7 @@ def test_multichannel_files_get_a_beep_on_every_channel(tmp_path: Path) -> None:
 
 
 def test_incompatible_channel_count_is_skipped(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    # Check that skipping the middle clip leaves one separator between the stereo clips.
     sample_rate = 8000
     first = np.tile([0.1, 0.2], (400, 1)).astype(np.float32)
     sf.write(tmp_path / "a.wav", first, sample_rate)
