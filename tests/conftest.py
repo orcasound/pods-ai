@@ -13,9 +13,7 @@ from importlib.machinery import ModuleSpec
 from pathlib import Path
 from unittest.mock import MagicMock
 
-# Ensure src/ and bootstrap/src are on the path before any test module is imported.
-sys.path.insert(0, str(Path(__file__).parent.parent / 'bootstrap' / 'src'))
-sys.path.insert(0, str(Path(__file__).parent.parent / 'src'))
+sys.path.insert(0, str(Path(__file__).parent.parent))
 
 # Packages that are either heavy (ML frameworks) or optional in this
 # environment. Each is stubbed out only when it cannot be genuinely imported.

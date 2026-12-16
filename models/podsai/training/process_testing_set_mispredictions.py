@@ -11,6 +11,8 @@ from pathlib import Path
 from typing import Any, Optional
 from urllib.parse import parse_qs, quote, urlencode, urlparse, urlunparse
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+
 from lib.audio_utils import format_timestamp_pacific, parse_timestamp_pacific
 
 TARGET_LABELS = ("resident", "transient", "humpback")

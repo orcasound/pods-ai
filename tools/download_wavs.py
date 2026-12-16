@@ -16,6 +16,8 @@ from urllib.parse import quote, urlparse, parse_qs
 from pytz import timezone
 import requests
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 from lib.orcasite_feeds import get_orcasite_feeds
 from lib.audio_utils import (
     download_audio_from_start_utc,

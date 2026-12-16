@@ -25,6 +25,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Optional
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+
 from models.podsai.training.add_samples import (
     DEFAULT_DETECTIONS_CSV,
     DEFAULT_MODEL_PATH,

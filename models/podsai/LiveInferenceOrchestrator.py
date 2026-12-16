@@ -11,7 +11,10 @@ import time
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Optional
+from pathlib import Path
 import requests
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from models.model_inference import get_model_inference
 from models.podsai.model_revisions import LATEST_PODSAI_MODEL_REVISION
@@ -491,7 +494,7 @@ def _process_clip(
     )
 
     if detected or not orch_config["delete_local_wavs"]:
-        import spectrogram_visualizer
+        import tools.spectrogram_visualizer
 
         spectrogram_path = spectrogram_visualizer.write_spectrogram(clip_path)
     else:

@@ -23,6 +23,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any, Optional
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 from lib.audio_utils import (
     format_utc_iso_z,
     download_audio_from_start_utc,

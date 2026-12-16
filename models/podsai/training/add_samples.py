@@ -65,6 +65,8 @@ from urllib.parse import quote, urlparse, parse_qs
 import ffmpeg
 from pytz import timezone
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+
 from models.model_inference import get_model_inference
 from lib.orcasite_feeds import get_orcasite_feeds, OrcasiteFeed
 from lib.audio_utils import (

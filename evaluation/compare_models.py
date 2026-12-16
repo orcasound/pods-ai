@@ -30,6 +30,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 from models.model_inference import get_model_inference
 from models.podsai.model_revisions import (
     LATEST_PODSAI_MODEL_REVISION,

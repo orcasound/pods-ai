@@ -21,7 +21,6 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from mcp.server.fastmcp import FastMCP
 import requests
 import structlog
 
@@ -49,13 +48,13 @@ structlog.configure(
 logger = structlog.get_logger("orcasound_mcp")
 
 # Resolve project layout regardless of working directory.
-_SRC_DIR = Path(__file__).parent.absolute()
-_PROJECT_ROOT = _SRC_DIR.parent
+_PROJECT_ROOT = Path(__file__).resolve().parents[1]
 _CSV_DIR = _PROJECT_ROOT / "output" / "csv"
 
-sys.path.insert(0, str(_SRC_DIR))
+sys.path.insert(0, str(_PROJECT_ROOT))
 from lib.orca_hls import get_s3_utils  # noqa: E402
 from lib.orcasite_feeds import get_orcasite_feeds_with_retry  # noqa: E402
+from mcp.server.fastmcp import FastMCP
 
 s3_utils = get_s3_utils()
 
