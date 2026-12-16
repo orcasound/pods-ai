@@ -58,6 +58,7 @@ WORKDIR /usr/src/app
 # PODS-AI source code
 COPY ./models/ ./models/
 COPY ./lib/ ./lib/
+COPY ./tools/ ./tools/
 
 # HLS utilities required by LiveInferenceOrchestrator.py.
 COPY ./external/orca-hls-utils/src/orca_hls_utils/ ./external/orca-hls-utils/src/orca_hls_utils/

@@ -459,7 +459,7 @@ def generate_spectrogram(
         raise FileExistsError(f"Spectrogram output already exists: {resolved_output}")
 
     try:
-        from spectrogram_visualizer import write_spectrogram
+        from tools.spectrogram_visualizer import write_spectrogram
     except Exception as exc:  # pragma: no cover - dependency guard for minimal MCP installs
         raise RuntimeError(
             "Spectrogram generation requires the full audio stack from requirements.txt "

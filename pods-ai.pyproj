@@ -79,7 +79,7 @@
     <Compile Include="tests\models\podsai\training\test_process_testing_set_mispredictions.py" />
     <Compile Include="tests\models\podsai\training\test_train_podsai_model.py" />
     <Compile Include="tests\tools\test_build_readme.py" />
-    <Compile Include="tests\tools\test_concetenate_wavs.py" />
+    <Compile Include="tests\tools\test_concatenate_wavs.py" />
     <Compile Include="tests\tools\test_download_wavs.py" />
     <Compile Include="tests\tools\test_download_wavs_dclde.py" />
     <Compile Include="tests\tools\test_export_podsai_onnx.py" />

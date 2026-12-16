@@ -494,7 +494,7 @@ def _process_clip(
     )
 
     if detected or not orch_config["delete_local_wavs"]:
-        import tools.spectrogram_visualizer
+        from tools import spectrogram_visualizer
 
         spectrogram_path = spectrogram_visualizer.write_spectrogram(clip_path)
     else:
