@@ -15,12 +15,14 @@ This will:
 import argparse
 import time
 import numpy as np
+import sys
 import torch
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 def compute_input_values_from_wav(wav_path: str, model_path: str, model_revision: str = None):
     # Reuse PodsAIInference helper by loading the class
-    from podsai_inference import PodsAIInference
+    from models.podsai.podsai_inference import PodsAIInference
     inf = PodsAIInference(model_path, device='cpu', model_revision=model_revision)
     # Load wav and compute input_values for a single sample using default segment/hop
     import librosa

@@ -31,7 +31,7 @@ def main():
     print(f"Loading model {args.model}...")
     # Use PodsAIInference to load model + feature extractor and provide helpers
     # for computing input_values and resizing AST positional embeddings.
-    from podsai_inference import PodsAIInference
+    from models.podsai.podsai_inference import PodsAIInference
 
     device = torch.device(args.device)
     inf = PodsAIInference(args.model, device=str(device), model_revision=args.revision)
