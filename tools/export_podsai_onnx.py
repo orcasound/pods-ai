@@ -14,6 +14,7 @@ import argparse
 import torch
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 def main():
     parser = argparse.ArgumentParser(description="Export PODS-AI HF model to ONNX")
