@@ -315,22 +315,22 @@ def get_model_inference(model_path: Optional[str] = None, model_type: str = "pod
             )
         inference_path = kwargs.pop("inference_path", "reference")
         if inference_path == "compact-crop":
-            from multispecies_cetacean_inference_full_spectrogram import (
-                get_full_spectrogram_multispecies_cetacean_inference,
+            from mcd_inference_full_spectrogram import (
+                get_full_spectrogram_mcd_inference,
             )
 
-            return get_full_spectrogram_multispecies_cetacean_inference(
+            return get_full_spectrogram_mcd_inference(
                 model_path, **kwargs
             )
         if inference_path != "reference":
             raise ValueError(
                 "mcd inference_path must be 'compact-crop' or 'reference'"
             )
-        from multispecies_cetacean_inference import (
-            get_multispecies_cetacean_inference,
+        from mcd_inference import (
+            get_mcd_inference,
         )
 
-        return get_multispecies_cetacean_inference(model_path, **kwargs)
+        return get_mcd_inference(model_path, **kwargs)
     elif model_type == "orcahello":
         # OrcaHello SRKW detector using new inference pipeline.
         # Defaults to orcasound/orcahello-srkw-detector-v1 on HuggingFace Hub.
