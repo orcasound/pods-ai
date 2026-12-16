@@ -366,7 +366,7 @@ class TestMCPServer(unittest.TestCase):
         }
         mock_get_model.return_value = mock_model
         
-        from mcp_server import compare_models_on_clip
+        from tools.mcp_server import compare_models_on_clip
         # Need to mock the Path suffix as well.
         with patch("tools.mcp_server.Path.suffix", new_callable=unittest.mock.PropertyMock) as mock_suffix:
             mock_suffix.return_value = ".wav"

@@ -71,11 +71,11 @@ jobs:
 
       - name: Process humpback signal wavs
         run: |
-          python mopdels/podsai/training/process_humpback_wavs.py
+          python models/podsai/training/process_humpback_wavs.py
 
       - name: Train model
         run: >
-          python mopdels/podsai/training/train_podsai_model.py
+          python models/podsai/training/train_podsai_model.py
           --output_dir ${{ inputs.output_dir }}
           --epochs ${{ inputs.epochs }}
           --batch_size ${{ inputs.batch_size }}

@@ -1,4 +1,4 @@
-<!-- README.md is generated from README.md.template; do not edit it directly. -->
+<s!-- README.md is generated from README.md.template; do not edit it directly. -->
 # Programmatic Orca Detection System using Artificial Intelligence (PODS-AI)
 
 This repository contains scripts for training, evaluating, and using the
@@ -107,9 +107,9 @@ To have GitHub train a new model from the latest `main` branch:
 4. Once the workflow completes, a new model will appear on [HuggingFace](https://huggingface.co/davethaler/whale-call-detector).
 5. From HuggingFace, click the [Files](https://huggingface.co/davethaler/whale-call-detector/tree/main) tab.
 6. Get the SHA hash of the latest commit, which will be a long string like `36620370fd59c8a70f9b7be6060d4f40717e796d`.    This can be found by clicking the short prefix to the right of "Model save", just above the list of files, and copying it from the path in the address bar.
-7. Update the SHA commit to the latest version in `models/podai/model_revisions.py`:
+7. Update the SHA commit to the latest version in `models/podsai/model_revisions.py`:
    ```
-   models/podai/model_revisions.py:LATEST_PODSAI_MODEL_REVISION = "36620370fd59c8a70f9b7be6060d4f40717e796d"
+   models/podsai/model_revisions.py:LATEST_PODSAI_MODEL_REVISION = "36620370fd59c8a70f9b7be6060d4f40717e796d"
    ```
    The Docker image reads this same revision from that file.
 8. Push the changes to a separate branch in the main repository.
@@ -134,7 +134,7 @@ To have GitHub train a new model from the latest `main` branch:
 
 You can instead train a model locally:
 
-1. Do `python models/podai/training/process_humpback_wavs.py` to ensure that the humpback training samples are present.
+1. Do `python models/podsai/training/process_humpback_wavs.py` to ensure that the humpback training samples are present.
 2. Do `python tools/download_wavs.py` to ensure that the training WAVs are up to date with the [CSV manifests](docs/csv-manifests.md).
 3. Do `python models/podsai/training/train_podsai_model.py`
 4. Run `python evaluation/compare_models.py --models podsai` to evaluate the model using the testing set.

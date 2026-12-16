@@ -14,7 +14,7 @@ on:
       - .github/workflows/download_wavs.yml
       - tools/download_wavs.py
       - models/podsai/training/add_samples.py
-      - libs/audio_utils.py
+      - lib/audio_utils.py
       - models/podsai/model_revisions.py
       - external/orca-hls-utils
   workflow_dispatch:
