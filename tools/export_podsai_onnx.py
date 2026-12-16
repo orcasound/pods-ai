@@ -11,6 +11,7 @@ matching the AST spectrogram input shape, and exports the model to ONNX with a
 dynamic batch axis and fixed spectrogram dimensions.
 """
 import argparse
+import sys
 import torch
 from pathlib import Path
 
