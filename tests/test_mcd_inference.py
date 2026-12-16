@@ -6,15 +6,15 @@ import numpy as np
 import pytest
 import torch
 
-from multispecies_cetacean_inference import (
+from mcd_inference import (
     AggregationConfig,
-    MultispeciesCetaceanInference,
+    MCDInference,
     _materialize_model,
     _read_state_dict,
     aggregate_probabilities,
 )
-from multispecies_cetacean_inference_full_spectrogram import (
-    FullSpectrogramMultispeciesCetaceanInference,
+from mcd_inference_full_spectrogram import (
+    FullSpectrogramMCDInference,
     _frame_index_for_sample,
     _pad_audio_to_segment,
 )
@@ -241,7 +241,7 @@ def test_materialize_model_translates_hub_errors(monkeypatch):
         raise LookupError("repository not found")
 
     monkeypatch.setattr(
-        "multispecies_cetacean_inference.snapshot_download", fail_download
+        "mcd_inference.snapshot_download", fail_download
     )
 
     with pytest.raises(RuntimeError, match="Unable to download MCD checkpoint"):
@@ -256,7 +256,7 @@ def test_read_audio_rejects_header_only_wav(tmp_path):
     sf.write(path, np.empty(0, dtype=np.float32), 16_000)
 
     with pytest.raises(ValueError, match="no decoded frames"):
-        MultispeciesCetaceanInference._read_audio(str(path))
+        MCDInference._read_audio(str(path))
 
 
 def test_full_spectrogram_pads_short_audio_to_one_segment_before_fbank():
@@ -302,7 +302,7 @@ def test_full_spectrogram_matches_ast_fbank_settings_and_retains_values(
         return values.reshape(frame_count, kwargs["num_mel_bins"])
 
     monkeypatch.setattr(torchaudio.compliance.kaldi, "fbank", fake_fbank)
-    predictor = object.__new__(FullSpectrogramMultispeciesCetaceanInference)
+    predictor = object.__new__(FullSpectrogramMCDInference)
     predictor.level_normalization = False
     predictor.mean_subtract = False
     predictor.high_pass_filter = False

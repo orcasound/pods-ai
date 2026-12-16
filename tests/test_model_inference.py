@@ -36,8 +36,8 @@ def test_mcd_factory_uses_reference_backend():
     factory = MagicMock()
     with patch.dict(
         "sys.modules",
-        {"multispecies_cetacean_inference": SimpleNamespace(
-            get_multispecies_cetacean_inference=factory
+        {"mcd_inference": SimpleNamespace(
+            get_mcd_inference=factory
         )},
     ):
         result = get_model_inference(
@@ -60,8 +60,8 @@ def test_mcd_factory_uses_compact_crop_backend():
     factory = MagicMock()
     with patch.dict(
         "sys.modules",
-        {"multispecies_cetacean_inference_full_spectrogram": SimpleNamespace(
-            get_full_spectrogram_multispecies_cetacean_inference=factory
+        {"mcd_inference_full_spectrogram": SimpleNamespace(
+            get_full_spectrogram_mcd_inference=factory
         )},
     ):
         result = get_model_inference(
