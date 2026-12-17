@@ -1177,7 +1177,7 @@ class TestMainCLI:
         test_args = [
             "compare_models.py",
             "--wav-dir", str(wav_dir),
-            "--models", "podstai",
+            "--models", "podsai",
             "--category", "transient",
         ]
         with patch.object(sys, "argv", test_args):
