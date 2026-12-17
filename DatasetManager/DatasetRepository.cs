@@ -461,17 +461,56 @@ namespace DatasetManager
         /// <summary>
         /// Saves the proposed, accepted, and rejected training and testing sample review state.
         /// </summary>
-        /// <remarks>Accepted samples are saved separately until their manifests have been
-        /// saved.</remarks>
+        /// <remarks>Accepted samples remain pending until their manifests have been saved.
+        /// On an I/O failure, changes remain in memory so the user can retry.</remarks>
         private void SaveReviewState()
         {
             string csvPath = Path.Combine(GetRootPath(), "output", "csv");
 
-            // Accepted samples remain recoverable until their manifests have been saved.
-            SaveSamples(ProposedTrainingSamples.Concat(_unsavedTrainingAcceptances), Path.Combine(csvPath, "pending_training_samples.csv"));
-            SaveSamples(ProposedTestingSamples.Concat(_unsavedTestingAcceptances), Path.Combine(csvPath, "pending_testing_samples.csv"));
-            SaveSamples(RejectedTrainingSamples, Path.Combine(csvPath, "rejected_training_samples.csv"));
-            SaveSamples(RejectedTestingSamples, Path.Combine(csvPath, "rejected_testing_samples.csv"));
+            while (true)
+            {
+                try
+                {
+                    SaveReviewSamples(RejectedTrainingSamples, Path.Combine(csvPath, "rejected_training_samples.csv"));
+                    SaveReviewSamples(RejectedTestingSamples, Path.Combine(csvPath, "rejected_testing_samples.csv"));
+                    SaveReviewSamples(ProposedTrainingSamples.Concat(_unsavedTrainingAcceptances), Path.Combine(csvPath, "pending_training_samples.csv"));
+                    SaveReviewSamples(ProposedTestingSamples.Concat(_unsavedTestingAcceptances), Path.Combine(csvPath, "pending_testing_samples.csv"));
+                    return;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+                {
+                    var result = MessageBox.Show(
+                        $"Could not save review state. Changes remain in memory, but review files may be only partially updated. Retry now?\n\nIf you choose No, retry by making another review change or using Save before closing the app.\n\nError: {ex.Message}",
+                        "Error",
+                        MessageBoxButton.YesNo,
+                        MessageBoxImage.Error);
+                    if (result != MessageBoxResult.Yes)
+                    {
+                        return;
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Saves sample records atomically to the specified review dataset path.
+        /// </summary>
+        /// <remarks>Writes to a temporary file and replaces the destination only after the save
+        /// succeeds.</remarks>
+        /// <param name="samples">The sample records to save.</param>
+        /// <param name="path">The destination path for the review dataset.</param>
+        private void SaveReviewSamples(IEnumerable<SampleRecord> samples, string path)
+        {
+            string temporaryPath = Path.Combine(Path.GetDirectoryName(path)!, $".dataset-review-{Guid.NewGuid():N}.tmp");
+            try
+            {
+                SaveSamples(samples, temporaryPath);
+                File.Move(temporaryPath, path, overwrite: true);
+            }
+            finally
+            {
+                File.Delete(temporaryPath);
+            }
         }
 
         /// <summary>
