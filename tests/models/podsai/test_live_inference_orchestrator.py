@@ -216,7 +216,7 @@ def test_orcasound_attributes_pulled_from_feed(mock_get) -> None:
         requests.exceptions.Timeout("Read timed out"),
     ],
 )
-@patch("LiveInferenceOrchestrator.requests.get")
+@patch("models.podsai.LiveInferenceOrchestrator.requests.get")
 def test_feed_unreachable_returns_empty_dict(mock_get, error) -> None:
     """A feeds API that can't be reached should not stop the orchestrator from starting."""
     mock_get.side_effect = error
@@ -224,7 +224,7 @@ def test_feed_unreachable_returns_empty_dict(mock_get, error) -> None:
     assert orchestrator.get_hydro_attributes_from_feed() == {}
 
 
-@patch("LiveInferenceOrchestrator.requests.get")
+@patch("models.podsai.LiveInferenceOrchestrator.requests.get")
 def test_feed_http_error_returns_empty_dict(mock_get, capsys) -> None:
     """An HTTP error should be logged with the server response and return no feeds."""
     mock_response = Mock()
@@ -238,7 +238,7 @@ def test_feed_http_error_returns_empty_dict(mock_get, capsys) -> None:
     assert "Service Unavailable" in capsys.readouterr().out
 
 
-@patch("LiveInferenceOrchestrator.requests.get")
+@patch("models.podsai.LiveInferenceOrchestrator.requests.get")
 def test_feed_invalid_json_returns_empty_dict(mock_get) -> None:
     """A response body that isn't valid JSON should return no feeds."""
     mock_response = Mock()
@@ -250,7 +250,7 @@ def test_feed_invalid_json_returns_empty_dict(mock_get) -> None:
 
 
 @pytest.mark.parametrize("body", [{}, {"data": None}])
-@patch("LiveInferenceOrchestrator.requests.get")
+@patch("models.podsai.LiveInferenceOrchestrator.requests.get")
 def test_feed_without_data_returns_empty_dict(mock_get, body) -> None:
     """A missing or null data list should be treated as no feeds."""
     mock_response = Mock()
@@ -261,7 +261,7 @@ def test_feed_without_data_returns_empty_dict(mock_get, body) -> None:
     assert orchestrator.get_hydro_attributes_from_feed() == {}
 
 
-@patch("LiveInferenceOrchestrator.requests.get")
+@patch("models.podsai.LiveInferenceOrchestrator.requests.get")
 def test_feed_without_coordinates_has_no_location(mock_get) -> None:
     """A feed without coordinates should not reuse the previous feed's coordinates."""
     mock_response = Mock()
@@ -295,7 +295,7 @@ def test_feed_without_coordinates_has_no_location(mock_get) -> None:
     assert result_dict["rpi_new_node"]["latitude"] is None
 
 
-@patch("LiveInferenceOrchestrator.requests.get")
+@patch("models.podsai.LiveInferenceOrchestrator.requests.get")
 def test_feed_request_uses_timeout(mock_get) -> None:
     """The feeds request should not be able to hang startup indefinitely."""
     mock_get.return_value.json.return_value = {"data": []}

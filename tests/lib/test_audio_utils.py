@@ -165,12 +165,12 @@ def test_download_accepts_rounded_program_timestamps(
         uri="https://s3-us-west-2.amazonaws.com/audio-orcasound-net/hls/live.m3u8",
     )
     with (
-        patch("audio_utils.get_all_folders", return_value=[str(int(first_timestamp.timestamp()))]),
-        patch("audio_utils.m3u8.load", return_value=playlist),
-        patch("audio_utils.scraper.download_from_url", side_effect=_write_segment) as download,
-        patch("audio_utils.ffmpeg.input", return_value="input") as ffmpeg_input,
-        patch("audio_utils.ffmpeg.output", return_value="output") as ffmpeg_output,
-        patch("audio_utils.ffmpeg.run"),
+        patch("lib.audio_utils.get_all_folders", return_value=[str(int(first_timestamp.timestamp()))]),
+        patch("lib.audio_utils.m3u8.load", return_value=playlist),
+        patch("lib.audio_utils.scraper.download_from_url", side_effect=_write_segment) as download,
+        patch("lib.audio_utils.ffmpeg.input", return_value="input") as ffmpeg_input,
+        patch("lib.audio_utils.ffmpeg.output", return_value="output") as ffmpeg_output,
+        patch("lib.audio_utils.ffmpeg.run"),
     ):
         result = download_audio_from_start_utc("rpi_sunset_bay", start, str(tmp_path), 3)
     assert result is not None
