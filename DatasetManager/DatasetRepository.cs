@@ -34,6 +34,8 @@ namespace DatasetManager
         public ObservableCollection<SampleRecord> ProposedTestingSamples = new();
         public ObservableCollection<SampleRecord> RejectedTrainingSamples = new();
         public ObservableCollection<SampleRecord> RejectedTestingSamples = new();
+        private readonly List<SampleRecord> _unsavedTrainingAcceptances = new();
+        private readonly List<SampleRecord> _unsavedTestingAcceptances = new();
         private List<string> _trainingWavs = new();
         private List<string> _testingWavs = new();
         public ObservableCollection<StatsRow> Stats { get; } = new ObservableCollection<StatsRow>();
@@ -308,13 +310,13 @@ namespace DatasetManager
             string proposedTrainingPath = Path.Combine(rootPath, "output", "csv", "pending_training_samples.csv");
             if (File.Exists(proposedTrainingPath))
             {
-                repository.ProposedTrainingSamples = new ObservableCollection<SampleRecord>(LoadSamples(proposedTrainingPath));
+                repository.ProposedTrainingSamples = LoadPendingSamples(proposedTrainingPath, repository.TrainingSamples);
             }
 
             string proposedTestingPath = Path.Combine(rootPath, "output", "csv", "pending_testing_samples.csv");
             if (File.Exists(proposedTestingPath))
             {
-                repository.ProposedTestingSamples = new ObservableCollection<SampleRecord>(LoadSamples(proposedTestingPath));
+                repository.ProposedTestingSamples = LoadPendingSamples(proposedTestingPath, repository.TestingSamples);
             }
 
             string rejectedTrainingPath = Path.Combine(rootPath, "output", "csv", "rejected_training_samples.csv");
@@ -343,6 +345,22 @@ namespace DatasetManager
             repository.ReadModelComparison();
 
             return repository;
+        }
+
+        /// <summary>
+        /// Loads sample records that have not already been saved.
+        /// </summary>
+        /// <remarks>Records are identified by category, node name, and URI.</remarks>
+        /// <param name="path">The path from which to load sample records.</param>
+        /// <param name="savedSamples">The sample records already saved in the manifest.</param>
+        /// <returns>An observable collection of pending sample records.</returns>
+        private static ObservableCollection<SampleRecord> LoadPendingSamples(
+            string path, IEnumerable<SampleRecord> savedSamples)
+        {
+            // A save may have updated the manifest before clearing its pending entries.
+            var savedKeys = savedSamples.Select(sample => (sample.Category, sample.NodeName, sample.URI)).ToHashSet();
+            return new ObservableCollection<SampleRecord>(
+                LoadSamples(path).Where(sample => !savedKeys.Contains((sample.Category, sample.NodeName, sample.URI))));
         }
 
         /// <summary>
@@ -378,6 +396,10 @@ namespace DatasetManager
                     MessageBoxImage.Error);
                 Environment.Exit(1);
             }
+
+            _unsavedTrainingAcceptances.Clear();
+            _unsavedTestingAcceptances.Clear();
+            SaveReviewState();
         }
 
         /// <summary>
@@ -418,7 +440,10 @@ namespace DatasetManager
                 index++;
             }
             TestingSamples.Insert(index, testingSample);
-            ProposedTestingSamples.Remove(testingSample);
+            if (ProposedTestingSamples.Remove(testingSample))
+            {
+                _unsavedTestingAcceptances.Add(testingSample);
+            }
             SaveReviewState();
         }
 
@@ -433,11 +458,18 @@ namespace DatasetManager
             SaveReviewState();
         }
 
+        /// <summary>
+        /// Saves the proposed, accepted, and rejected training and testing sample review state.
+        /// </summary>
+        /// <remarks>Accepted samples are saved separately until their manifests have been
+        /// saved.</remarks>
         private void SaveReviewState()
         {
             string csvPath = Path.Combine(GetRootPath(), "output", "csv");
-            SaveSamples(ProposedTrainingSamples, Path.Combine(csvPath, "pending_training_samples.csv"));
-            SaveSamples(ProposedTestingSamples, Path.Combine(csvPath, "pending_testing_samples.csv"));
+
+            // Accepted samples remain recoverable until their manifests have been saved.
+            SaveSamples(ProposedTrainingSamples.Concat(_unsavedTrainingAcceptances), Path.Combine(csvPath, "pending_training_samples.csv"));
+            SaveSamples(ProposedTestingSamples.Concat(_unsavedTestingAcceptances), Path.Combine(csvPath, "pending_testing_samples.csv"));
             SaveSamples(RejectedTrainingSamples, Path.Combine(csvPath, "rejected_training_samples.csv"));
             SaveSamples(RejectedTestingSamples, Path.Combine(csvPath, "rejected_testing_samples.csv"));
         }
@@ -518,7 +550,10 @@ namespace DatasetManager
                 index++;
             }
             TrainingSamples.Insert(index, trainingSample);
-            ProposedTrainingSamples.Remove(trainingSample);
+            if (ProposedTrainingSamples.Remove(trainingSample))
+            {
+                _unsavedTrainingAcceptances.Add(trainingSample);
+            }
             SaveReviewState();
 
             // Refresh stats so UI shows updated counts after accepting a sample
