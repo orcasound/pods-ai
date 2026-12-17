@@ -122,6 +122,30 @@ DEFAULT_MAX_PREPROCESSING_WORKERS = 8
 TRAIN_TEST_SPLIT_TEST_SIZE = 0.2
 
 
+class CheckpointSafeTrainer(Trainer):
+    """Temporarily work around https://github.com/huggingface/transformers/issues/48805."""
+
+    def _restore_checkpoint(self, checkpoint: str | Path, model: torch.nn.Module) -> None:
+        """Translate checkpoint weight names and reject incomplete restores."""
+        restored, loading_info = AutoModelForAudioClassification.from_pretrained(
+            checkpoint, local_files_only=True, output_loading_info=True
+        )
+        if any(loading_info.values()):
+            raise RuntimeError(f"Incomplete checkpoint restore from {checkpoint}: {loading_info}")
+
+        model.load_state_dict(restored.state_dict())
+
+    def _load_from_checkpoint(self, resume_from_checkpoint: str, model: torch.nn.Module | None = None) -> None:
+        """Restore model weights while Trainer retains optimizer, scheduler, and RNG handling."""
+        self._restore_checkpoint(
+            resume_from_checkpoint, self.model if model is None else model
+        )
+
+    def _load_best_model(self) -> None:
+        """Restore the selected best checkpoint before final evaluation or export."""
+        self._restore_checkpoint(self.state.best_model_checkpoint, self.model)
+
+
 class FeatureExtractorProtocol(Protocol):
     """Protocol for audio feature extractors used during PODS-AI training."""
 
@@ -631,7 +655,7 @@ def main() -> None:
     )
 
     # Create trainer.
-    trainer = Trainer(
+    trainer = CheckpointSafeTrainer(
         model=model,
         args=training_args,
         train_dataset=dataset["train"],
