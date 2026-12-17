@@ -20,9 +20,9 @@ scipy
 soundfile
 setuptools>=84,<85
 spacy>=3.5.4
-torch>=2.1.0
-torchvision>=0.16.0
-torchaudio>=2.1.0
+torch>=2.6.0
+torchvision>=0.21.0
+torchaudio>=2.6.0
 torchcodec
 transformers>=5.0.0
 datasets==5.1.0

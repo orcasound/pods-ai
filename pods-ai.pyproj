@@ -44,6 +44,8 @@
     <Compile Include="src\mcp_server.py" />
     <Compile Include="src\model_inference.py" />
     <Compile Include="src\model_revisions.py" />
+    <Compile Include="src\mcd_inference.py" />
+    <Compile Include="src\mcd_inference_full_spectrogram.py" />
     <Compile Include="src\orcahello_inference.py" />
     <Compile Include="src\orcasite_feeds.py" />
     <Compile Include="src\podsai_inference.py" />
@@ -67,6 +69,7 @@
     <Compile Include="tests\test_inference_event_aggregation.py" />
     <Compile Include="tests\test_live_inference_orchestrator.py" />
     <Compile Include="tests\test_mcp_server.py" />
+    <Compile Include="tests\test_mcd_inference.py" />
     <Compile Include="tests\test_podsai_inference.py" />
     <Compile Include="tests\test_process_false_negatives.py" />
     <Compile Include="tests\test_process_false_positives.py" />

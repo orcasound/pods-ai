@@ -319,6 +319,174 @@ def test_custom_model_uses_category_membership_for_abiotic():
     assert is_correct_prediction("abiotic", "other", "orcahello", ["other"])
 
 
+def test_mcd_model_uses_exact_category_membership():
+    """The public MCD model is class-aware with collapsed background."""
+    from compare_models import is_correct_prediction
+
+    assert is_correct_prediction(
+        "resident", "resident", "mcd", ["resident"]
+    )
+    assert not is_correct_prediction(
+        "transient", "resident", "mcd", ["resident"]
+    )
+    assert is_correct_prediction(
+        "vessel", "other", "mcd", []
+    )
+    assert is_correct_prediction(
+        "bird", "other", "mcd", ["other"]
+    )
+    assert not is_correct_prediction(
+        "human", "humpback", "mcd", ["humpback"]
+    )
+
+
+def test_evaluate_model_uses_mcd_scoring(tmp_path):
+    """The canonical MCD identifier selects class-aware scoring."""
+    from compare_models import evaluate_model
+
+    wav_dir = tmp_path / "testing-wav"
+    wav_files = _make_wav(wav_dir, "transient")
+    prediction = {
+        "global_prediction_label": "humpback",
+        "global_prediction_labels": ["humpback"],
+        "predict_time": 0.1,
+    }
+    with patch(
+        "compare_models.run_inference", return_value=prediction
+    ) as run_model:
+        result = evaluate_model(
+            "mcd",
+            None,
+            wav_files,
+            wav_dir,
+        )
+
+    run_model.assert_called_once()
+    assert run_model.call_args.kwargs["model_type"] == "mcd"
+    assert result.model_type == "mcd"
+    assert result.evaluated == 1
+    assert result.correct == 0
+
+
+def test_onnx_display_name_does_not_select_orcahello_binary_scoring(tmp_path):
+    """PODS-AI ONNX results use exact scoring despite an OrcaHello label."""
+    from compare_models import evaluate_model
+
+    wav_dir = tmp_path / "testing-wav"
+    wav_files = _make_wav(wav_dir, "humpback")
+    prediction = {
+        "global_prediction_label": "transient",
+        "global_prediction_labels": ["transient"],
+        "predict_time": 0.1,
+    }
+    with patch("compare_models.run_inference", return_value=prediction):
+        result = evaluate_model(
+            "podsai",
+            None,
+            wav_files,
+            wav_dir,
+            result_model_type="orcahello",
+        )
+
+    assert result.model_type == "orcahello"
+    assert result.evaluated == 1
+    assert result.correct == 0
+
+
+def test_main_loads_mcd_hugging_face_model(tmp_path):
+    """The dedicated MCD CLI option selects the MCD backend."""
+    from compare_models import ModelResult, main
+
+    wav_dir = tmp_path / "testing-wav"
+    _make_wav(wav_dir, "resident")
+    args = [
+        "compare_models.py",
+        "--wav-dir", str(wav_dir),
+        "--models", "mcd",
+        "--mcd-model-path", "example/mcd",
+        "--mcd-model-revision", "abc123",
+        "--max-samples", "1",
+    ]
+    model = type("Model", (), {"predict": lambda self, _: {}})()
+    with patch.object(sys, "argv", args), \
+         patch("compare_models.get_model_inference", return_value=model) as load_model, \
+         patch("compare_models.evaluate_model", return_value=ModelResult("mcd")) as evaluate:
+        assert main() == 0
+
+    load_model.assert_called_once_with(
+        model_type="mcd",
+        model_path="example/mcd",
+        model_revision="abc123",
+        inference_path="compact-crop",
+    )
+    assert evaluate.call_args.kwargs["model_type"] == "mcd"
+    assert evaluate.call_args.kwargs["result_model_type"] == "mcd"
+
+
+def test_main_can_select_reference_mcd_inference(tmp_path):
+    """The deployment-oriented default can be replaced with exact inference."""
+    from compare_models import ModelResult, main
+
+    wav_dir = tmp_path / "testing-wav"
+    _make_wav(wav_dir, "resident")
+    args = [
+        "compare_models.py",
+        "--wav-dir", str(wav_dir),
+        "--models", "mcd",
+        "--mcd-model-path", "example/mcd",
+        "--mcd-inference-path", "reference",
+        "--max-samples", "1",
+    ]
+    model = type("Model", (), {"predict": lambda self, _: {}})()
+    with patch.object(sys, "argv", args), \
+         patch("compare_models.get_model_inference", return_value=model) as load_model, \
+         patch("compare_models.evaluate_model", return_value=ModelResult("mcd")):
+        assert main() == 0
+
+    assert load_model.call_args.kwargs["inference_path"] == "reference"
+
+
+def test_main_uses_default_mcd_model_path(tmp_path):
+    """Selecting MCD without an override loads the stable default checkpoint."""
+    from compare_models import DEFAULT_MCD_MODEL_ID, ModelResult, main
+
+    wav_dir = tmp_path / "testing-wav"
+    _make_wav(wav_dir, "resident")
+    args = [
+        "compare_models.py",
+        "--wav-dir", str(wav_dir),
+        "--models", "mcd",
+    ]
+    model = type("Model", (), {"predict": lambda self, _: {}})()
+    with patch.object(sys, "argv", args), \
+         patch("compare_models.get_model_inference", return_value=model) as load_model, \
+         patch("compare_models.evaluate_model", return_value=ModelResult("mcd")):
+        assert main() == 0
+
+    assert load_model.call_args.kwargs["model_path"] == DEFAULT_MCD_MODEL_ID
+
+
+def test_main_rejects_mcd_config_when_mcd_not_selected(tmp_path, capsys):
+    """Do not silently ignore an MCD aggregation configuration."""
+    from compare_models import main
+
+    wav_dir = tmp_path / "testing-wav"
+    _make_wav(wav_dir, "resident")
+    args = [
+        "compare_models.py",
+        "--wav-dir", str(wav_dir),
+        "--models", "podsai",
+        "--mcd-aggregation-config", str(tmp_path / "missing.json"),
+    ]
+
+    with patch.object(sys, "argv", args), \
+         patch("compare_models.get_model_inference") as load_model:
+        assert main() == 1
+
+    load_model.assert_not_called()
+    assert "--mcd-aggregation-config requires mcd" in capsys.readouterr().err
+
+
 # ---------------------------------------------------------------------------
 # Tests for load_test_samples()
 # ---------------------------------------------------------------------------

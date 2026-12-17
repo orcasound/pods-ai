@@ -1480,6 +1480,61 @@ def test_cli_forwards_split_threshold_options(tmp_path):
         Path(wav_path).unlink(missing_ok=True)
 
 
+def test_cli_uses_canonical_mcd_model_type(tmp_path):
+    """Use the canonical MCD identifier from CLI parsing through dispatch."""
+    from run_inference import main
+
+    wav_path = tmp_path / "clip.wav"
+    wav_path.touch()
+    with patch(
+        "sys.argv",
+        [
+            "run_inference.py",
+            str(wav_path),
+            "--model", "mcd",
+            "--model-path", "example/mcd",
+        ],
+    ), patch(
+        "run_inference.run_inference",
+        return_value={"global_prediction_label": "other"},
+    ) as infer, patch("run_inference.print_results"):
+        assert main() == 0
+
+    assert infer.call_args.kwargs["model_type"] == "mcd"
+    assert infer.call_args.kwargs["model_path"] == "example/mcd"
+
+
+def test_run_inference_accepts_preloaded_mcd_without_model_path(tmp_path):
+    """A supplied MCD inference object does not also require a checkpoint path."""
+    from run_inference import run_inference
+
+    model = MagicMock()
+    model.predict.return_value = {
+        "local_predictions": ["other"],
+        "local_confidences": [0.9],
+        "global_prediction_label": "other",
+        "global_prediction_labels": [],
+        "global_confidence": 0.9,
+        "per_class_probabilities": {
+            "other": 0.9,
+            "humpback": 0.0,
+            "resident": 0.0,
+            "transient": 0.0,
+        },
+        "hop_duration": 2.0,
+        "segment_duration": 3.0,
+    }
+
+    result = run_inference(
+        str(tmp_path / "clip.wav"),
+        model_type="mcd",
+        inference_model=model,
+    )
+
+    model.predict.assert_called_once()
+    assert result["global_prediction_label"] == "other"
+
+
 @pytest.mark.parametrize("strategy,segment_threshold,expected_count", [
     ("default", 0.9, 0),
     ("mean_thresholded", 0.9, 0),

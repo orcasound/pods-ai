@@ -7,7 +7,8 @@ Compare multiple models on a test set of audio samples.
 Usage:
     python compare_models.py [options]
 
-Loads a test set from WAV files under output/testing-wav, then runs each enabled model (orcahello, oldpodsai, or podsai) 
+Loads a test set from WAV files under output/testing-wav, then runs each enabled
+model (orcahello, oldpodsai, podsai, or MCD).
 on the corresponding 60-second WAV files.
 
 Reports correct identifications, whale-class F1, and per-whale-class false-positive/false-negative rates per model.
@@ -18,6 +19,8 @@ A "correct" identification means:
   - For custom, podsai, and oldpodsai, the actual category is present in the model's
     multi-label prediction set (with a single-label fallback for older models).
     Abiotic samples also accept water, vessel, or jingle predictions.
+  - For MCD, the exact whale class must be present in the multi-label prediction
+    set; non-whale classes are collapsed to "other".
 
 For each whale class X (resident, transient, humpback):
   - X false positives are samples predicted as X when the correct label was not X.
@@ -25,6 +28,7 @@ For each whale class X (resident, transient, humpback):
 """
 
 import argparse
+import json
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -55,6 +59,7 @@ SUMMARY_LABELS = [
 ]
 MATRIX_CELL_PADDING = 2
 PODSAI_MODEL_ID = "davethaler/whale-call-detector"
+DEFAULT_MCD_MODEL_ID = "aibatchelor22/mcd-v2"
 
 # Maps user-facing model names to inference backends. oldpodsai reuses podsai
 # inference with a different pinned model revision.
@@ -62,6 +67,7 @@ MODEL_TYPE_TO_INFERENCE_TYPE = {
     "orcahello": "orcahello",
     "oldpodsai": "podsai",
     "podsai": "podsai",
+    "mcd": "mcd",
 }
 CUSTOM_MODEL_TYPE = "podsai"
 DEFAULT_MODELS = "orcahello,oldpodsai,podsai"
@@ -267,8 +273,13 @@ def load_test_samples(wav_dir: Path, max_samples: Optional[int] = None,
 
 
 def is_exact_match_model(model_type: str) -> bool:
-    """Return whether a model uses exact category membership for correctness."""
-    return model_type in {"custom", "podsai", "oldpodsai"}
+    """Return whether a comparison model uses exact category membership."""
+    return model_type in {
+        "custom",
+        "podsai",
+        "oldpodsai",
+        "mcd",
+    }
 
 
 def parse_model_spec(spec: str) -> tuple[str, str, Optional[str]]:
@@ -519,6 +530,10 @@ def is_correct_prediction(
         True when the prediction is correct under the model-specific summary rules.
     """
     labels = predicted_labels or [predicted_label]
+    if model_type == "mcd":
+        if actual_label in BACKGROUND_LABELS:
+            return not WHALE_CLASS_NAMES.intersection(labels)
+        return actual_label in labels
     if is_exact_match_model(model_type):
         if actual_label == "abiotic":
             return bool(ABIOTIC_LABELS.intersection(labels))
@@ -557,15 +572,17 @@ def evaluate_model(
     Run a model against all test samples and accumulate results.
 
     Args:
-        model_type: One of 'orcahello', 'oldpodsai', 'podsai', or 'custom'. 
-                    'oldpodsai' and 'custom' are mapped to 'podsai' inference internally.
+        model_type: Inference backend identifier passed to ``run_inference``
+                    (for example, ``mcd``).
         model_path: Path to the model (or HuggingFace Hub model ID).
         wav_paths: List of WAV file paths.
         wav_dir: Root directory containing testing WAV files.
         model_revision: Git commit hash to pin the HuggingFace Hub model revision.
                         Only used when model_path is a Hub model ID (not a local path).
-        result_model_type: Optional display name to store in ModelResult.model_type.
-                           If omitted, model_type is used.
+        result_model_type: Optional public comparison-model name stored in
+                           ``ModelResult.model_type``. If omitted,
+                           ``model_type`` is used. Scoring is always selected
+                           from the inference backend in ``model_type``.
         inference_model: Optional preloaded model inference instance to reuse.
         model_variant: Optional model configuration to overwrite the default.
 
@@ -573,8 +590,13 @@ def evaluate_model(
         ModelResult with counts of correct, false positive, and false negative predictions,
         plus timing information for predict() calls.
     """
-    result = ModelResult(model_type=result_model_type or model_type, variant = model_variant, total=len(wav_paths))
-    display_model_type = result.model_type
+    comparison_model_type = result_model_type or model_type
+    scoring_model_type = model_type
+    result = ModelResult(
+        model_type=comparison_model_type,
+        variant=model_variant,
+        total=len(wav_paths),
+    )
 
     for wav_path in wav_paths:
         category = get_category_from_path(wav_path, wav_dir)
@@ -591,7 +613,7 @@ def evaluate_model(
             predict_time = inference_result.get("predict_time", 0.0)
             result.predict_times.append(predict_time)
         except Exception as e:
-            print(f"  [{display_model_type}] Error on {wav_path.name}: {e}")
+            print(f"  [{comparison_model_type}] Error on {wav_path.name}: {e}")
             result.skipped += 1
             continue
 
@@ -602,7 +624,10 @@ def evaluate_model(
         predicted_resident = RESIDENT_LABEL in predicted_labels
 
         if is_correct_prediction(
-            category, predicted_label, model_type, predicted_labels
+            category,
+            predicted_label,
+            scoring_model_type,
+            predicted_labels,
         ):
             result.correct += 1
             status = "correct"
@@ -624,7 +649,7 @@ def evaluate_model(
         preds[predicted_label] = preds.get(predicted_label, 0) + 1
 
         print(
-            f"  [{display_model_type}] {relative_path}: "
+            f"  [{comparison_model_type}] {relative_path}: "
             f"predicted={predicted_label!r} -> {status} ({predict_time:.2f}s)"
         )
 
@@ -746,6 +771,7 @@ def print_summary(
     print("  Accuracy     = Correct / Evaluated")
     print("  Correct      = orcahello: resident vs other; oldpodsai/podsai/custom: category in prediction set")
     print("                 abiotic also accepts water, vessel, or jingle")
+    print("                 mcd: exact whale class or collapsed non-whale 'other'")
     print("  F1           = macro F1 over humpback, resident, and transient classes that are present")
     print("  [R|T|H]FP%   = among non-[R|T|H] samples, fraction predicted as that class")
     print("  [R|T|H]FN%   = among actual samples of that class, fraction predicted as another class")
@@ -809,6 +835,44 @@ def main() -> int:
         help=(
             "Optional revision to use when loading a custom Hugging Face model. "
             "Ignored for local paths."
+        ),
+    )
+    parser.add_argument(
+        "--mcd-model-path",
+        default=None,
+        metavar="PATH_OR_HF_ID",
+        help=(
+            "Standalone MCD checkpoint directory or Hugging Face repository ID. "
+            f"Defaults to {DEFAULT_MCD_MODEL_ID} when mcd is in --models; "
+            "providing this option automatically adds mcd to --models."
+        ),
+    )
+    parser.add_argument(
+        "--mcd-model-revision",
+        default=None,
+        metavar="REVISION",
+        help=(
+            "Optional revision for an MCD Hugging Face checkpoint. "
+            "Ignored for local directories."
+        ),
+    )
+    parser.add_argument(
+        "--mcd-inference-path",
+        choices=("compact-crop", "reference"),
+        default="compact-crop",
+        help=(
+            "MCD feature-extraction path. compact-crop computes one "
+            "spectrogram per recording and is the deployment-oriented default; "
+            "reference computes every 3-second window independently."
+        ),
+    )
+    parser.add_argument(
+        "--mcd-aggregation-config",
+        default=None,
+        metavar="JSON_PATH",
+        help=(
+            "Optional JSON file containing MCD trigger/source/ecotype "
+            "thresholds and temporal aggregation settings."
         ),
     )
     parser.add_argument(
@@ -923,6 +987,24 @@ def main() -> int:
                 "--custom-model-revision requires custom in --models or "
                 "--custom-model-path"
             )
+        if args.mcd_model_path is not None and "mcd" not in models:
+            models.append("mcd")
+        if (
+            args.mcd_model_revision is not None
+            and "mcd" not in models
+        ):
+            raise ValueError(
+                "--mcd-model-revision requires mcd in --models "
+                "or --mcd-model-path"
+            )
+        if (
+            args.mcd_aggregation_config is not None
+            and "mcd" not in models
+        ):
+            raise ValueError(
+                "--mcd-aggregation-config requires mcd in --models "
+                "or --mcd-model-path"
+            )
         parsed_models = [parse_model_spec(model) for model in models]
 
         # Handle variants of orcahello given different aggregation strategies.
@@ -978,12 +1060,19 @@ def main() -> int:
             raise ValueError(
                 "custom is listed in --models but --custom-model-path was not provided"
             )
+        if "mcd" in seen_models and args.mcd_model_path is None:
+            args.mcd_model_path = DEFAULT_MCD_MODEL_ID
         custom_path = None
         custom_path_is_local = False
         if args.custom_model_path is not None:
             custom_path, custom_path_is_local = resolve_custom_model_path(
                 args.custom_model_path
             )
+        if args.mcd_model_path is not None:
+            mcd_path, _ = resolve_custom_model_path(
+                args.mcd_model_path
+            )
+            args.mcd_model_path = mcd_path
         model_specs = [
             (display_name, inference_type, custom_path if display_name == "custom" else None)
             for display_name, inference_type, _ in parsed_models
@@ -996,11 +1085,13 @@ def main() -> int:
         "orcahello": args.orcahello_model_path,
         "oldpodsai": args.podsai_model_path,
         "podsai": args.podsai_model_path,
+        "mcd": args.mcd_model_path,
     }
     model_revisions: dict[str, Optional[str]] = {
         "orcahello": args.orcahello_model_revision,
         "oldpodsai": PREVIOUS_PODSAI_MODEL_REVISION,
         "podsai": args.podsai_model_revision,
+        "mcd": args.mcd_model_revision,
     }
 
     # Validate max_samples if specified.
@@ -1048,6 +1139,16 @@ def main() -> int:
     if dataset_metadata.git_tag:
         print(f"dataset_git_tag: {dataset_metadata.git_tag}")
     print(f"Models to evaluate: {', '.join(models)}")
+    if "mcd" in seen_models:
+        print(
+            "MCD inference path: "
+            f"{args.mcd_inference_path}"
+        )
+        if args.mcd_aggregation_config:
+            print(
+                "MCD aggregation config: "
+                f"{args.mcd_aggregation_config}"
+            )
     print()
 
     results = []
@@ -1078,6 +1179,13 @@ def main() -> int:
             if is_onnx_format and not Path(effective_model_path).is_file():
                 print(f"ONNX file not found: {effective_model_path}", file=sys.stderr)
                 return 1
+            if is_onnx_format and model_type == "mcd":
+                print(
+                    "ONNX is not supported for the MCD backend; use a "
+                    "local checkpoint directory or Hugging Face repository ID.",
+                    file=sys.stderr,
+                )
+                return 1
             if is_onnx_format:
                 effective_revision = args.podsai_model_revision
             elif is_custom_model:
@@ -1105,6 +1213,23 @@ def main() -> int:
                 # ONNX inference uses the PODS-AI feature extractor/configuration.
                 kwargs = {}
                 kwargs["model_revision"] = effective_revision
+
+                if model_type == "mcd":
+                    kwargs["inference_path"] = args.mcd_inference_path
+                    if args.mcd_aggregation_config:
+                        config_path = Path(args.mcd_aggregation_config)
+                        if not config_path.is_file():
+                            raise FileNotFoundError(
+                                "MCD aggregation config not found: "
+                                f"{config_path}"
+                            )
+                        with config_path.open("r", encoding="utf-8") as handle:
+                            aggregation_config = json.load(handle)
+                        if not isinstance(aggregation_config, dict):
+                            raise ValueError(
+                                "MCD aggregation config must contain a JSON object"
+                            )
+                        kwargs["aggregation_config"] = aggregation_config
 
                 if is_onnx_format:
                     # Prefer an explicit extractor, then the configured PODS-AI model,

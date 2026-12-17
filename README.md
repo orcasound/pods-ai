@@ -225,7 +225,7 @@ The active scripts in `src` include:
 - [**LiveInferenceOrchestrator.py**](docs/LiveInferenceOrchestrator.md): Runs live/date-range HLS inference with the multiclass
   PODS-AI model and can upload positive detections (resident/transient/humpback)
   to Azure Blob Storage and Cosmos DB.
-- [**compare_models.py**](docs/compare-models.md): Evaluates and compares orcahello, podsai (latest), and oldpodsai (deployed) models
+- [**compare_models.py**](docs/compare-models.md): Evaluates and compares orcahello, podsai (latest), oldpodsai (deployed), and mcd models
   on the test set loaded from `output/csv/testing_60s_samples.csv` and downloaded by `download_wavs.py`.
   Abiotic samples accept water, vessel, and jingle predictions as correct.
   Reports correct identifications, false positives, false negatives, and average prediction time for each model.
@@ -235,10 +235,12 @@ The active scripts in `src` include:
 ```mermaid
 flowchart TD;
     podsaiModel[(HuggingFace davethaler/whale-call-detector)];
+    mcdModel[(HuggingFace aibatchelor22/mcd-v2)];
     orcaHelloModel[(HuggingFace orcasound/orcahello-srkw-detector-v1)];
     trainingSamples@{ shape: doc, label: "training_3s_samples.csv" };
     testingSamples@{ shape: doc, label: "testing_60s_samples.csv" };
     dcldeSamples@{ shape: doc, label: "dclde_60s_samples.csv" };
+    dcldeTestSamples@{ shape: doc, label: "dclde_test_60s_samples.csv" };
     signalsHumpback@{ shape: doc, label: "signals-humpback" };
     wav@{ shape: docs, label: "wav/*" };
     testingWav@{ shape: docs, label: "testing-wav/*" };
@@ -261,11 +263,13 @@ flowchart TD;
     trainingSamples-->downloadWavs-->wav;
     signalsHumpback-->processHumpbackWavs-->wav;
     dcldeSamples-->downloadWavs;
+    dcldeTestSamples-->downloadWavs-->testingWav;
     testingSamples-->downloadWavs-->testingWav;
 
     wav-->trainPodsaiModel-->podsaiModel;
 
     podsaiModel-->compareModels;
+    mcdModel-->compareModels;
     testingSamples-->compareModels;
     testingWav-->compareModels;
     orcaHelloModel-->compareModels;
