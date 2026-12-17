@@ -8,6 +8,8 @@ import io
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
 # Try to import mcp to see if it is installed.
 try:
     import mcp

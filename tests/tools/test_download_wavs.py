@@ -7,8 +7,11 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import ANY, Mock, patch
 import os
-
 import pytest
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
 import tools.download_wavs
 
 from tools.download_wavs import (

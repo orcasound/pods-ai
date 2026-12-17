@@ -6,6 +6,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 import soundfile as sf
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from tools.concatenate_wavs import concatenate_wavs_with_beeps, generate_beep
 
