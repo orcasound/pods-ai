@@ -63,5 +63,5 @@ COPY ./tools/ ./tools/
 # HLS utilities required by LiveInferenceOrchestrator.py.
 COPY ./external/orca-hls-utils/src/orca_hls_utils/ ./external/orca-hls-utils/src/orca_hls_utils/
 
-ENTRYPOINT ["/usr/src/venv/bin/python3", "-u", "./src/LiveInferenceOrchestrator.py"]
+ENTRYPOINT ["/usr/src/venv/bin/python3", "-u", "./models/podsai/LiveInferenceOrchestrator.py"]
 CMD []

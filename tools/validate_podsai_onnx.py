@@ -13,10 +13,11 @@ This will:
  - Report timings for PyTorch and ONNX runs
 """
 import argparse
-import time
 import numpy as np
 import sys
+import time
 import torch
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
