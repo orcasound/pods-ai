@@ -307,28 +307,25 @@ namespace DatasetManager
                 Environment.Exit(1);
             }
 
-            string proposedTrainingPath = Path.Combine(rootPath, "output", "csv", "pending_training_samples.csv");
-            if (File.Exists(proposedTrainingPath))
-            {
-                repository.ProposedTrainingSamples = LoadPendingSamples(proposedTrainingPath, repository.TrainingSamples);
-            }
+            string csvPath = Path.Combine(rootPath, "output", "csv");
+            repository.RejectedTrainingSamples = new ObservableCollection<SampleRecord>(
+                LoadReviewSamples(Path.Combine(csvPath, "rejected_training_samples.csv")));
+            repository.RejectedTestingSamples = new ObservableCollection<SampleRecord>(
+                LoadReviewSamples(Path.Combine(csvPath, "rejected_testing_samples.csv")));
+            repository.ProposedTrainingSamples = LoadPendingSamples(
+                LoadReviewSamples(Path.Combine(csvPath, "pending_training_samples.csv")),
+                repository.TrainingSamples, repository.RejectedTrainingSamples);
+            repository.ProposedTestingSamples = LoadPendingSamples(
+                LoadReviewSamples(Path.Combine(csvPath, "pending_testing_samples.csv")),
+                repository.TestingSamples, repository.RejectedTestingSamples);
 
-            string proposedTestingPath = Path.Combine(rootPath, "output", "csv", "pending_testing_samples.csv");
-            if (File.Exists(proposedTestingPath))
+            int conflictingTestingCount = repository.ProposedTestingSamples.Count(sample =>
+                repository.FindOverlapsIn(repository.TrainingSamples, 3, sample, 60).Any());
+            if (conflictingTestingCount > 0)
             {
-                repository.ProposedTestingSamples = LoadPendingSamples(proposedTestingPath, repository.TestingSamples);
-            }
-
-            string rejectedTrainingPath = Path.Combine(rootPath, "output", "csv", "rejected_training_samples.csv");
-            if (File.Exists(rejectedTrainingPath))
-            {
-                repository.RejectedTrainingSamples = new ObservableCollection<SampleRecord>(LoadSamples(rejectedTrainingPath));
-            }
-
-            string rejectedTestingPath = Path.Combine(rootPath, "output", "csv", "rejected_testing_samples.csv");
-            if (File.Exists(rejectedTestingPath))
-            {
-                repository.RejectedTestingSamples = new ObservableCollection<SampleRecord>(LoadSamples(rejectedTestingPath));
+                MessageBox.Show(
+                    $"{conflictingTestingCount} pending testing sample(s) overlap training samples. They remain in the review queue but cannot be accepted while the overlap exists.",
+                    "Overlap Detected", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
 
             repository._trainingWavs = Directory.Exists(Path.Combine(rootPath, "output", "wav"))
@@ -348,19 +345,50 @@ namespace DatasetManager
         }
 
         /// <summary>
-        /// Loads sample records that have not already been saved.
+        /// Loads review samples from the specified file.
+        /// </summary>
+        /// <remarks>Prompts the user to retry when the file cannot be read; otherwise exits while
+        /// preserving existing review files.</remarks>
+        /// <param name="path">The path to the review state file.</param>
+        /// <returns>The loaded review samples, or an empty list when the file does not exist.</returns>
+        private static List<SampleRecord> LoadReviewSamples(string path)
+        {
+            while (true)
+            {
+                try
+                {
+                    return LoadSamples(path);
+                }
+                catch (FileNotFoundException)
+                {
+                    return new List<SampleRecord>();
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or CsvFormatException)
+                {
+                    var result = MessageBox.Show(
+                        $"Could not load review state from {path}. No review state has been changed. Fix the problem and retry loading this file? Select No to exit and preserve the existing files.\n\nError: {ex.Message}",
+                        "Error", MessageBoxButton.YesNo, MessageBoxImage.Error);
+                    if (result != MessageBoxResult.Yes)
+                    {
+                        Environment.Exit(1);
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Restores pending samples that are neither saved nor rejected.
         /// </summary>
         /// <remarks>Records are identified by category, node name, and URI.</remarks>
-        /// <param name="path">The path from which to load sample records.</param>
-        /// <param name="savedSamples">The sample records already saved in the manifest.</param>
-        /// <returns>An observable collection of pending sample records.</returns>
         private static ObservableCollection<SampleRecord> LoadPendingSamples(
-            string path, IEnumerable<SampleRecord> savedSamples)
+            IEnumerable<SampleRecord> pendingSamples, IEnumerable<SampleRecord> savedSamples,
+            IEnumerable<SampleRecord> rejectedSamples)
         {
-            // A save may have updated the manifest before clearing its pending entries.
-            var savedKeys = savedSamples.Select(sample => (sample.Category, sample.NodeName, sample.URI)).ToHashSet();
+            // A partial save may leave saved or rejected records in a pending file.
+            var excludedKeys = savedSamples.Concat(rejectedSamples)
+                .Select(sample => (sample.Category, sample.NodeName, sample.URI)).ToHashSet();
             return new ObservableCollection<SampleRecord>(
-                LoadSamples(path).Where(sample => !savedKeys.Contains((sample.Category, sample.NodeName, sample.URI))));
+                pendingSamples.Where(sample => !excludedKeys.Contains((sample.Category, sample.NodeName, sample.URI))));
         }
 
         /// <summary>
@@ -434,6 +462,18 @@ namespace DatasetManager
         /// <param name="testingSample">The testing sample to accept.</param>
         public void AcceptTestingSample(SampleRecord testingSample)
         {
+            var overlaps = FindOverlapsIn(
+                TrainingSamples,
+                samplesSeconds: 3,
+                sample: testingSample,
+                sampleSeconds: 60);
+            if (overlaps.Any())
+            {
+                string overlapInfo = string.Join(Environment.NewLine, overlaps.Select(o => $"Node: {o.NodeName}, Start: {o.StartTimestampUtc}, Category: {o.Category}"));
+                MessageBox.Show($"Cannot accept testing sample because it overlaps with the following training samples:\n{overlapInfo}", "Overlap Detected", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
             int index = 0;
             while (index < TestingSamples.Count && CompareSamples(TestingSamples[index], testingSample) < 0)
             {
