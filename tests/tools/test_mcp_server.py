@@ -248,8 +248,6 @@ class TestMCPServer(unittest.TestCase):
 
     def test_generate_spectrogram_routes_directory_and_file_outputs(self):
         """Route generated spectrograms to directories or explicit files."""
-        mock_module = MagicMock()
-
         def fake_write(wav_file, output_path=None):
             """Write a fake spectrogram to the requested output location."""
             if output_path is None:
@@ -260,23 +258,21 @@ class TestMCPServer(unittest.TestCase):
             output_file.write_bytes(b"png")
             return str(output_file)
 
-        mock_module.write_spectrogram = MagicMock(side_effect=fake_write)
-
         with tempfile.TemporaryDirectory() as tmpdir:
             wav_path = Path(tmpdir) / "clip.wav"
             wav_path.write_bytes(b"not-really-audio")
             spectra_dir = Path(tmpdir) / "spectra"
             spectra_dir.mkdir()
 
-            with patch.dict(sys.modules, {"spectrogram_visualizer": mock_module}):
+            with patch("tools.spectrogram_visualizer.write_spectrogram", side_effect=fake_write) as mock_write:
                 dir_result = generate_spectrogram(str(wav_path), output_path=str(spectra_dir))
                 self.assertEqual(dir_result["png_path"], str(spectra_dir / "clip.png"))
-                self.assertEqual(mock_module.write_spectrogram.call_args_list[0].args[0], wav_path)
+                self.assertEqual(mock_write.call_args_list[0].args[0], wav_path)
                 self.assertTrue((spectra_dir / "clip.png").exists())
 
                 file_result = generate_spectrogram(str(wav_path), output_path=str(Path(tmpdir) / "custom_name"))
                 self.assertEqual(file_result["png_path"], str(Path(tmpdir) / "custom_name.png"))
-                self.assertEqual(mock_module.write_spectrogram.call_args_list[1].args[0], wav_path)
+                self.assertEqual(mock_write.call_args_list[1].args[0], wav_path)
                 self.assertTrue((Path(tmpdir) / "custom_name.png").exists())
 
     def test_generate_spectrogram_dependency_guard(self):
@@ -285,7 +281,7 @@ class TestMCPServer(unittest.TestCase):
             wav_path = Path(tmpdir) / "clip.wav"
             wav_path.write_bytes(b"not-really-audio")
 
-            with patch.dict(sys.modules, {"spectrogram_visualizer": None}):
+            with patch.dict(sys.modules, {"tools.spectrogram_visualizer": None}):
                 with self.assertRaisesRegex(RuntimeError, "full audio stack"):
                     generate_spectrogram(str(wav_path))
 
@@ -299,7 +295,7 @@ class TestMCPServer(unittest.TestCase):
             wav_path = Path(tmpdir) / "clip.wav"
             wav_path.write_bytes(b"not-really-audio")
 
-            with patch.dict(sys.modules, {"spectrogram_visualizer": mock_module}):
+            with patch.dict(sys.modules, {"tools.spectrogram_visualizer": mock_module}):
                 with self.assertRaisesRegex(RuntimeError, "Spectrogram generation failed"):
                     generate_spectrogram(str(wav_path))
 
@@ -316,7 +312,7 @@ class TestMCPServer(unittest.TestCase):
             dir_png = spectra_dir / "clip.png"
             dir_png.write_bytes(b"existing")
 
-            with patch.dict(sys.modules, {"spectrogram_visualizer": MagicMock()}):
+            with patch.dict(sys.modules, {"tools.spectrogram_visualizer": MagicMock()}):
                 with self.assertRaisesRegex(FileExistsError, "already exists"):
                     generate_spectrogram(str(wav_path))
                 with self.assertRaisesRegex(FileExistsError, "already exists"):
@@ -340,7 +336,7 @@ class TestMCPServer(unittest.TestCase):
             wav_path.write_bytes(b"not-really-audio")
             png_path = Path(tmpdir) / "custom.png"
 
-            with patch.dict(sys.modules, {"spectrogram_visualizer": mock_module}):
+            with patch.dict(sys.modules, {"tools.spectrogram_visualizer": mock_module}):
                 result = generate_spectrogram(str(wav_path), output_path=str(png_path))
 
             self.assertEqual(result["wav_path"], str(wav_path))
