@@ -305,6 +305,30 @@ namespace DatasetManager
                 Environment.Exit(1);
             }
 
+            string proposedTrainingPath = Path.Combine(rootPath, "output", "csv", "pending_training_samples.csv");
+            if (File.Exists(proposedTrainingPath))
+            {
+                repository.ProposedTrainingSamples = new ObservableCollection<SampleRecord>(LoadSamples(proposedTrainingPath));
+            }
+
+            string proposedTestingPath = Path.Combine(rootPath, "output", "csv", "pending_testing_samples.csv");
+            if (File.Exists(proposedTestingPath))
+            {
+                repository.ProposedTestingSamples = new ObservableCollection<SampleRecord>(LoadSamples(proposedTestingPath));
+            }
+
+            string rejectedTrainingPath = Path.Combine(rootPath, "output", "csv", "rejected_training_samples.csv");
+            if (File.Exists(rejectedTrainingPath))
+            {
+                repository.RejectedTrainingSamples = new ObservableCollection<SampleRecord>(LoadSamples(rejectedTrainingPath));
+            }
+
+            string rejectedTestingPath = Path.Combine(rootPath, "output", "csv", "rejected_testing_samples.csv");
+            if (File.Exists(rejectedTestingPath))
+            {
+                repository.RejectedTestingSamples = new ObservableCollection<SampleRecord>(LoadSamples(rejectedTestingPath));
+            }
+
             repository._trainingWavs = Directory.Exists(Path.Combine(rootPath, "output", "wav"))
                 ? Directory.GetFiles(Path.Combine(rootPath, "output", "wav"), "*.wav", SearchOption.AllDirectories).ToList()
                 : new List<string>();
@@ -366,6 +390,7 @@ namespace DatasetManager
             {
                 ProposedTrainingSamples.Add(sample);
             }
+            SaveReviewState();
         }
 
         /// <summary>
@@ -378,6 +403,7 @@ namespace DatasetManager
             {
                 ProposedTestingSamples.Add(sample);
             }
+            SaveReviewState();
         }
 
         /// <summary>
@@ -393,6 +419,7 @@ namespace DatasetManager
             }
             TestingSamples.Insert(index, testingSample);
             ProposedTestingSamples.Remove(testingSample);
+            SaveReviewState();
         }
 
         /// <summary>
@@ -403,6 +430,16 @@ namespace DatasetManager
         {
             RejectedTestingSamples.Add(testingSample);
             ProposedTestingSamples.Remove(testingSample);
+            SaveReviewState();
+        }
+
+        private void SaveReviewState()
+        {
+            string csvPath = Path.Combine(GetRootPath(), "output", "csv");
+            SaveSamples(ProposedTrainingSamples, Path.Combine(csvPath, "pending_training_samples.csv"));
+            SaveSamples(ProposedTestingSamples, Path.Combine(csvPath, "pending_testing_samples.csv"));
+            SaveSamples(RejectedTrainingSamples, Path.Combine(csvPath, "rejected_training_samples.csv"));
+            SaveSamples(RejectedTestingSamples, Path.Combine(csvPath, "rejected_testing_samples.csv"));
         }
 
         /// <summary>
@@ -482,6 +519,7 @@ namespace DatasetManager
             }
             TrainingSamples.Insert(index, trainingSample);
             ProposedTrainingSamples.Remove(trainingSample);
+            SaveReviewState();
 
             // Refresh stats so UI shows updated counts after accepting a sample
             PopulateStats(TrainingSamples, TestingSamples, _trainingWavs, _testingWavs);
@@ -496,6 +534,7 @@ namespace DatasetManager
         {
             RejectedTrainingSamples.Add(trainingSample);
             ProposedTrainingSamples.Remove(trainingSample);
+            SaveReviewState();
         }
     }
 }
