@@ -175,9 +175,7 @@ def test_process_clip_uploads_utc_timestamp() -> None:
         "delete_local_wavs": False,
         "upload_to_azure": True,
     }
-    visualizer = Mock()
-    visualizer.write_spectrogram.return_value = "clip.png"
-    with patch.dict("sys.modules", {"tools.spectrogram_visualizer": visualizer}), \
+    with patch("tools.spectrogram_visualizer.write_spectrogram", return_value="clip.png"), \
          patch.object(orchestrator, "upload_detection_to_azure") as upload:
         orchestrator._process_clip("clip.wav", local_timestamp, model, config, None, None, Mock(), "model")
     assert upload.call_args.args[3] == datetime.fromtimestamp(timestamp, timezone.utc).strftime(
@@ -518,7 +516,7 @@ def test_process_clip_fallback_counts_qualified_segments(
         "upload_to_azure": False,
     }
     logger = Mock()
-    with patch.dict("sys.modules", {"tools.spectrogram_visualizer": Mock()}):
+    with patch("tools.spectrogram_visualizer.write_spectrogram", return_value="clip.png"):
         orchestrator._process_clip(
             "clip.wav", "2026_01_01_00_00_00", model, config, None, None, logger, "model"
         )
@@ -555,7 +553,7 @@ def test_process_clip_fallback_uses_effective_local_threshold(
         "upload_to_azure": False,
     }
     logger = Mock()
-    with patch.dict("sys.modules", {"tools.spectrogram_visualizer": Mock()}):
+    with patch("tools.spectrogram_visualizer.write_spectrogram", return_value="clip.png"):
         orchestrator._process_clip(
             "clip.wav", "2026_01_01_00_00_00", model, config, None, None, logger, "model"
         )
@@ -583,7 +581,7 @@ def test_process_clip_never_recomputes_producer_count(producer_count) -> None:
         "upload_to_azure": False,
     }
     logger = Mock()
-    with patch.dict("sys.modules", {"tools.spectrogram_visualizer": Mock()}), patch.object(
+    with patch("tools.spectrogram_visualizer.write_spectrogram", return_value="clip.png"), patch.object(
         orchestrator, "count_positive_segments"
     ) as fallback, patch.object(orchestrator, "get_effective_local_threshold") as resolve:
         orchestrator._process_clip(
@@ -611,9 +609,7 @@ def test_process_clip_passes_configured_hydrophone_name() -> None:
         "delete_local_wavs": False,
         "upload_to_azure": True,
     }
-    visualizer = Mock()
-    visualizer.write_spectrogram.return_value = "clip.png"
-    with patch.dict("sys.modules", {"tools.spectrogram_visualizer": visualizer}), \
+    with patch("tools.spectrogram_visualizer.write_spectrogram", return_value="clip.png"), \
          patch.object(orchestrator, "upload_detection_to_azure") as upload:
         orchestrator._process_clip(
             "clip.wav", "2025_01_15_12_00_00", model, config, None, None, Mock(), "model"
@@ -642,10 +638,7 @@ def test_process_clip_uses_inference_decision_and_logs_local_positive_count(
         "upload_to_azure": True,
     }
     logger = Mock()
-    visualizer = Mock()
-    visualizer.write_spectrogram.return_value = str(tmp_path / "clip.png")
-
-    with patch.dict("sys.modules", {"tools.spectrogram_visualizer": visualizer}), patch.object(
+    with patch("tools.spectrogram_visualizer.write_spectrogram", return_value=str(tmp_path / "clip.png")), patch.object(
         orchestrator, "upload_detection_to_azure"
     ) as upload:
         orchestrator._process_clip(
