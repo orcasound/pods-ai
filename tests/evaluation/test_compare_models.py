@@ -536,8 +536,6 @@ class TestEvaluateModel:
 
     def test_correct_resident_prediction_counted(self, tmp_path):
         """A resident sample predicted as "resident" counts as correct."""
-        from evaluation.compare_models import evaluate_model
-
         wav_dir = tmp_path / "testing-wav"
         wav_files = _make_wav(wav_dir, "resident", "rpi_orcasound_lab", "2023_08_18_00_59_53_PST")
 
@@ -552,8 +550,6 @@ class TestEvaluateModel:
 
     def test_false_positive_counted(self, tmp_path):
         """A non-resident sample predicted as "resident" (podsai) counts as false positive."""
-        from evaluation.compare_models import evaluate_model
-
         wav_dir = tmp_path / "testing-wav"
         wav_files = _make_wav(wav_dir, "human", "rpi_sunset_bay", "2024_08_07_11_23_23_PST")
 
@@ -568,8 +564,6 @@ class TestEvaluateModel:
 
     def test_orcahello_other_prediction_correct_for_non_resident(self, tmp_path):
         """Binary models still count non-resident predicted as non-resident as correct."""
-        from evaluation.compare_models import evaluate_model
-
         wav_dir = tmp_path / "testing-wav"
         wav_files = _make_wav(wav_dir, "human", "rpi_sunset_bay", "2024_08_07_11_23_23_PST")
 
@@ -583,8 +577,6 @@ class TestEvaluateModel:
 
     def test_false_negative_counted(self, tmp_path):
         """A resident sample predicted as "other" (orcahello) counts as false negative."""
-        from evaluation.compare_models import evaluate_model
-
         wav_dir = tmp_path / "testing-wav"
         wav_files = _make_wav(wav_dir, "resident", "rpi_orcasound_lab", "2023_08_18_00_59_53_PST")
 
@@ -599,8 +591,6 @@ class TestEvaluateModel:
     
     def test_skips_sample_on_inference_error(self, tmp_path):
         """Samples that raise an exception during inference are counted as skipped."""
-        from evaluation.compare_models import evaluate_model
-
         wav_dir = tmp_path / "testing-wav"
         wav_files = _make_wav(wav_dir, "resident", "rpi_orcasound_lab", "2023_08_18_00_59_53_PST")
 
@@ -612,8 +602,6 @@ class TestEvaluateModel:
 
     def test_podsai_resident_prediction_correct(self, tmp_path):
         """PODS-AI "resident" prediction for a resident sample counts as correct."""
-        from evaluation.compare_models import evaluate_model
-
         wav_dir = tmp_path / "testing-wav"
         wav_files = _make_wav(wav_dir, "resident", "rpi_orcasound_lab", "2023_08_18_00_59_53_PST")
 
@@ -627,8 +615,6 @@ class TestEvaluateModel:
 
     def test_podsai_non_matching_non_resident_prediction_not_correct(self, tmp_path):
         """PODS-AI uses exact category matches for Correct, even within non-resident classes."""
-        from evaluation.compare_models import evaluate_model
-
         wav_dir = tmp_path / "testing-wav"
         wav_files = _make_wav(wav_dir, "human", "rpi_sunset_bay", "2024_08_07_11_23_23_PST")
 
@@ -642,8 +628,6 @@ class TestEvaluateModel:
 
     def test_podsai_exact_matching_category_counts_as_correct(self, tmp_path):
         """PODS-AI counts exact multiclass matches as correct."""
-        from evaluation.compare_models import evaluate_model
-
         wav_dir = tmp_path / "testing-wav"
         wav_files = _make_wav(wav_dir, "humpback", "rpi_sunset_bay", "2024_08_07_11_23_23_PST")
 
@@ -657,8 +641,6 @@ class TestEvaluateModel:
 
     def test_total_equals_sample_count(self, tmp_path):
         """ModelResult.total always equals the number of samples passed."""
-        from evaluation.compare_models import evaluate_model
-
         wav_dir = tmp_path / "testing-wav"
         wav_files = _make_wav(wav_dir, "resident", "rpi_orcasound_lab", "2023_08_18_00_59_53_PST")
         wav_files += _make_wav(wav_dir, "human", "rpi_sunset_bay", "2024_08_07_11_23_23_PST")
@@ -671,8 +653,6 @@ class TestEvaluateModel:
 
     def test_records_predict_times(self, tmp_path):
         """evaluate_model records predict_time from inference results."""
-        from evaluation.compare_models import evaluate_model
-
         wav_dir = tmp_path / "testing-wav"
         wav_files = _make_wav(wav_dir, "resident", "rpi_orcasound_lab", "2023_08_18_00_59_53_PST")
 
@@ -1736,8 +1716,6 @@ class TestConfusionMatrix:
 
     def test_confusion_matrix_populated_on_correct_prediction(self, tmp_path):
         """evaluate_model records actual→predicted in confusion_matrix for correct predictions."""
-        from evaluation.compare_models import evaluate_model
-
         wav_dir = tmp_path / "testing-wav"
         wav_files = _make_wav(wav_dir, "resident")
 
@@ -1749,8 +1727,6 @@ class TestConfusionMatrix:
 
     def test_multilabel_metrics_count_secondary_species_as_true_positive(self, tmp_path):
         """F1 and false-negative rates use all labels, not only the primary view."""
-        from evaluation.compare_models import evaluate_model
-
         wav_dir = tmp_path / "testing-wav"
         wav_files = _make_wav(wav_dir, "transient")
         mock_result = {
@@ -1769,8 +1745,6 @@ class TestConfusionMatrix:
 
     def test_confusion_matrix_populated_on_false_positive(self, tmp_path):
         """evaluate_model records actual→predicted in confusion_matrix for false positives."""
-        from evaluation.compare_models import evaluate_model
-
         wav_dir = tmp_path / "testing-wav"
         wav_files = _make_wav(wav_dir, "humpback")
 
@@ -1782,8 +1756,6 @@ class TestConfusionMatrix:
 
     def test_confusion_matrix_not_updated_for_skipped_samples(self, tmp_path):
         """Skipped samples (missing WAV) do not appear in the confusion matrix."""
-        from evaluation.compare_models import evaluate_model
-
         wav_dir = tmp_path / "testing-wav"
         wav_dir.mkdir()
         wav_file = wav_dir / "resident/nonexistent.wav"
@@ -1797,8 +1769,6 @@ class TestConfusionMatrix:
 
     def test_confusion_matrix_accumulates_multiple_samples(self, tmp_path):
         """evaluate_model accumulates counts across multiple samples."""
-        from evaluation.compare_models import evaluate_model
-
         wav_dir = tmp_path / "testing-wav"
         wav_files = _make_wav(wav_dir, "resident", "rpi_orcasound_lab", "2023_08_18_00_59_53_PST")
         wav_files += _make_wav(wav_dir, "resident", "rpi_orcasound_lab", "2023_08_19_00_00_00_PST")
