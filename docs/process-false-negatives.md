@@ -46,5 +46,5 @@ options:
 For example, to find false negatives for the testing set:
 
 ```bash
-python src/process_false_negatives.py --set testing
+python models/podsai/training/process_false_negatives.py --set testing
 ```

@@ -41,15 +41,13 @@ usage: python add_samples.py <wav_file> [--node-name NAME] [--timestamp TIMESTAM
 **Example — node name and timestamp inferred from filename**
 
 ```bash
-cd src
-python add_samples.py rpi-orcasound-lab_2025_01_15_12_30_00_PST.wav
+python models/podsai/training/add_samples.py rpi-orcasound-lab_2025_01_15_12_30_00_PST.wav
 ```
 
 **Example — explicit node name and timestamp with custom model**
 
 ```bash
-cd src
-python add_samples.py /path/to/recording.wav \
+python models/podsai/training/add_samples.py /path/to/recording.wav \
     --node-name rpi_orcasound_lab \
     --timestamp 2025_01_15_12_30_00_PST \
     --model-path /path/to/local-model
@@ -62,8 +60,7 @@ When all segments come from the same detection event, you can specify a single U
 to use for all output rows:
 
 ```bash
-cd src
-python add_samples.py /path/to/recording.wav \
+python models/podsai/training/add_samples.py /path/to/recording.wav \
     --node-name rpi_orcasound_lab \
     --timestamp 2025_01_15_12_30_00_PST \
     --uri "https://live.orcasound.net/bouts/new/rpi_orcasound_lab?time=2025-01-15T20%3A30%3A00.000Z"

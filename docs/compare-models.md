@@ -14,7 +14,7 @@ are not the trainer's held-out split metrics.
 ## Command syntax
 
 ```text
-python src/compare_models.py [options]
+python evaluation/compare_models.py [options]
 ```
 
 | Option | Description |
@@ -79,7 +79,7 @@ For ONNX inference, install the optional dependencies from
 against an ONNX model:
 
 ```text
-python src/compare_models.py --models podsai,custom --custom-model-path podsai.onnx
+python evaluation/compare_models.py --models podsai,custom --custom-model-path podsai.onnx
 ```
 
 Custom models are PODS-AI-compatible multi-class models. They use the same
@@ -100,7 +100,7 @@ For example, compare the existing aggregation paths with consecutive and
 non-consecutive two-segment gates:
 
 ```bash
-python src/compare_models.py --models podsai \
+python evaluation/compare_models.py --models podsai \
     --podsai-variant default \
     --podsai-variant "events3=default,min_num_positive_calls_threshold=3" \
     --podsai-variant thresholded=mean_thresholded \
@@ -212,19 +212,19 @@ not printed by the CLI.
 Evaluate the built-in models on all available samples:
 
 ```bash
-python src/compare_models.py
+python evaluation/compare_models.py
 ```
 
 Evaluate a local custom model:
 
 ```bash
-python src/compare_models.py --models custom --custom-model-path ./models/my-detector
+python evaluation/compare_models.py --models custom --custom-model-path ./models/my-detector
 ```
 
 Evaluate a Hugging Face custom model with a pinned revision:
 
 ```bash
-python src/compare_models.py \
+python evaluation/compare_models.py \
     --models podsai,custom \
     --custom-model-path my-org/my-whale-detector \
     --custom-model-revision d66c75205e3d229aa5fe875cb27bc90304654fcd
@@ -233,7 +233,7 @@ python src/compare_models.py \
 Evaluate OrcaHello at a specific Hugging Face revision:
 
 ```bash
-python src/compare_models.py \
+python evaluation/compare_models.py \
     --models orcahello \
     --orcahello-model-revision 0123456789abcdef0123456789abcdef01234567
 ```
@@ -241,5 +241,5 @@ python src/compare_models.py \
 Limit evaluation to resident samples and ten files:
 
 ```bash
-python src/compare_models.py --category resident --max-samples 10
+python evaluation/compare_models.py --category resident --max-samples 10
 ```
