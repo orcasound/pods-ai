@@ -43,10 +43,10 @@ from testing_dataset import (
 )
 
 RESIDENT_LABEL = "resident"
-ABIOTIC_LABELS = {"abiotic", "water", "vessel", "jingle"}
+ABIOTIC_LABELS = {"abiotic", "water", "vessel", "jingle", "hum"}
 WHALE_CLASS_NAMES = {"humpback", "resident", "transient"}
 BACKGROUND_LABELS = {
-    "abiotic", "bird", "human", "jingle", "other", "vessel", "water"
+    "abiotic", "bird", "hum", "human", "jingle", "other", "vessel", "water"
 }
 SUMMARY_LABELS = [
     ("resident", "R"),
@@ -595,6 +595,12 @@ def evaluate_model(
             result.skipped += 1
             continue
 
+        if "local_predictions" in inference_result and not inference_result["local_predictions"]:
+            # Empty means audio failed to load; predict()'s fallback label must not be scored as a match.
+            print(f"  [{display_model_type}] Error on {wav_path.name}: no segments processed")
+            result.skipped += 1
+            continue
+
         predicted_label = inference_result.get("global_prediction_label", "")
         predicted_labels = inference_result.get("global_prediction_labels")
         if not predicted_labels:
@@ -745,7 +751,7 @@ def print_summary(
     print("Definitions:")
     print("  Accuracy     = Correct / Evaluated")
     print("  Correct      = orcahello: resident vs other; oldpodsai/podsai/custom: category in prediction set")
-    print("                 abiotic also accepts water, vessel, or jingle")
+    print("                 abiotic also accepts water, vessel, jingle, or hum")
     print("  F1           = macro F1 over humpback, resident, and transient classes that are present")
     print("  [R|T|H]FP%   = among non-[R|T|H] samples, fraction predicted as that class")
     print("  [R|T|H]FN%   = among actual samples of that class, fraction predicted as another class")
@@ -899,7 +905,7 @@ def main() -> int:
         help=(
             "Only test samples from this category. "
             "If not specified, all categories are tested. "
-            "Categories: abiotic, water, resident, transient, humpback, vessel, jingle, human, bird."
+            "Categories: abiotic, water, resident, transient, humpback, vessel, jingle, human, bird, hum."
         ),
     )
 
