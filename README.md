@@ -78,6 +78,54 @@ that whale category.  Thus, if 2 out of 20 non-whale samples were mis-predicted 
 the F1 for the individual 3-second periods may be 90% but the 60-second sample would still
 result in a false positive.
 
+### Hum-category comparison
+
+A comparison between the eight-class `podsai` model and a locally
+fine-tuned nine-class model with `hum` added (`custom`) is:
+
+```
+================================================================================================================================
+Model Comparison Summary
+================================================================================================================================
+Model           Variant         Evaluated   Correct  Accuracy      F1    RFP%    RFN%    TFP%    TFN%    HFP%    HFN%   Avg Time
+--------------------------------------------------------------------------------------------------------------------------------
+podsai          default               836       774     92.6%   0.771    6.1%   17.4%    2.6%   20.7%    0.0%   26.7%      3.19s
+custom          default               836       760     90.9%   0.640    5.1%   20.2%    3.6%   20.7%    0.2%   60.0%      3.28s
+================================================================================================================================
+```
+
+See [Model Comparison](#model-comparison) above for metric definitions.
+
+Confusion Matrix for podsai default (rows=actual, cols=predicted):
+```
+                  bird      human   humpback     jingle   resident  transient     vessel      water      total
+    abiotic          0          0          0        276          3          0        212          5        496
+       bird          2          0          0          1          4          0          3          0         10
+        hum          0          0          0          0          4          0          0          0          4
+      human          0          8          0          1          0          0          0          0          9
+   humpback          0          0         11          2          0          0          2          0         15
+     jingle          0          0          0         14          0          0          0          0         14
+   resident          0          1          0         18        198          3         20          2        242
+  transient          0          0          0          0         15         12          2          0         29
+     vessel          0          0          0          0          0          0          6          0          6
+      water          0          0          0          3          0          0          5          3         11
+```
+
+Confusion Matrix for custom default (rows=actual, cols=predicted):
+```
+                  bird      human   humpback     jingle   resident  transient     vessel      water      total
+    abiotic          6          0          0         65          2          0        411         12        496
+       bird          6          0          0          0          2          0          2          0         10
+        hum          0          0          0          0          3          0          1          0          4
+      human          0          9          0          0          0          0          0          0          9
+   humpback          0          0          6          1          0          0          8          0         15
+     jingle          1          0          0         12          0          0          1          0         14
+   resident          2          1          0          5        192          5         34          3        242
+  transient          0          0          0          0         11         16          2          0         29
+     vessel          0          0          0          0          0          0          6          0          6
+      water          0          0          0          0          0          0         10          1         11
+```
+
 ## Getting Started
 
 1. Clone the repository with its required submodules:
@@ -142,16 +190,10 @@ To add new testing samples:
 
 ## Adding Training Samples
 
-To add new training samples:
+To add new training samples for the "resident" class:
 
-1. Use [process_testing_set_mispredictions.py](docs/process-testing-set-mispredictions.md) to find
-   current testing set candidates to convert to training samples.
-2. For any candidate:
-   - Listen to the candidate 3-second samples by navigating to the bouts URI, to verify they sound reasonable.
-   - Remove the row from [testing_60s_samples.csv](docs/csv-manifests.md)
-   - Add rows to [training_3s_samples.csv](docs/csv-manifests.md).
-3. For any rows removed from the testing set, [add more testing samples](#adding-testing-samples)
-   so that the testing set does not shrink.
+1. Click on the cell in the "resident" row and the "# Training Samples" column.
+2. Click "Find more false negatives".
 
 ## Training a New Model
 
@@ -234,10 +276,6 @@ Active scripts in `models/podsai/training` include:
   downloading the 60-second WAV, re-running PODS-AI and OrcaHello segment inference,
   and appending segments where OrcaHello predicts resident but PODS-AI does not to
   `output/csv/new_manual_samples.csv` with corrected class `resident`.
-- [**process_testing_set_mispredictions.py**](docs/process-testing-set-mispredictions.md): Scans `output/csv/testing_60s_samples.csv`,
-  runs PODS-AI on each corresponding `output/testing-wav/<category>/...wav`, and
-  proposes `training_3s_samples.csv` rows plus `testing_60s_samples.csv` rows to
-  remove when non-adjacent high-confidence (>0.80) whale segments are found.
 - **train_podsai_model.py**: Trains a PODS-AI model on the generated training samples, including retained humpback signal windows.
 
 ## Data Flow Architecture
@@ -306,4 +344,4 @@ To build and run the app, use Windows with the .NET 10 SDK. Initialize the `exte
 dotnet run --project DatasetManager/DatasetManager.csproj
 ```
 
-The app reads `output/csv/training_3s_samples.csv` and `output/csv/testing_60s_samples.csv`, and uses WAVs under `output/wav` and `output/testing-wav`. To run it against a repository checkout elsewhere, pass that checkout’s path after `--`. Use **Save** on the overview page to write accepted dataset changes back to the CSV files.
+The app reads `output/csv/training_3s_samples.csv` and `output/csv/testing_60s_samples.csv`, and uses WAVs under `output/wav` and `output/testing-wav`. To run it against a repository checkout elsewhere, pass that checkout’s path after `--`. Use **Save** on the overview page to write accepted dataset changes back to the CSV files. If the app closes before saving, accepted proposals return to the review queue.

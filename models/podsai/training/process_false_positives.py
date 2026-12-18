@@ -18,6 +18,7 @@ For each rejected detection in the selected timeframe, this script:
 import argparse
 import csv
 import io
+import re
 import sys
 from contextlib import redirect_stdout
 from datetime import datetime
@@ -61,8 +62,33 @@ TRANSIENT_TERMS = ("bigg", "transient")
 HUMAN_TERMS = ("human", "radio")
 VESSEL_TERMS = ("vessel", "ship", "boat", "train")
 OTHER_TERMS = ("seal","sea lion")
+# Word-boundary regexes, not plain substring checks: "humpback"/"human" would otherwise falsely match.
+HUM_TERMS = ("60hz", "60 hz", "60-hz")
+HUM_WORD_PATTERN = re.compile(r"\b(?:hum(?:s|ming|med)?|electric(?:al|ity|ally)?)\b")
+HUM_FREQUENCY_PATTERN = re.compile(r"\b60[\s-]?hz\b")
+_NO_HUM_GAP_WORD = r"(?!(?:but|however|except|though|yet)\b)\w+"
+_HUM_WORD_ALT = r"(?:hum(?:s|ming|med)?|electric(?:al|ity|ally)?|60[\s-]?hz)"
+NO_HUM_PATTERN = re.compile(
+    r"\b(?:no|not|nor)(?:\s+" + _NO_HUM_GAP_WORD + r"){0,2}?"
+    r"(?:\s+" + _HUM_WORD_ALT + r")+\b"
+)
+
+
+def _has_unnegated_hum_mention(text: str) -> bool:
+    """True if any hum/60Hz mention in *text* is not itself negated."""
+    negated_spans = [match.span() for match in NO_HUM_PATTERN.finditer(text)]
+    mentions = list(HUM_FREQUENCY_PATTERN.finditer(text)) + list(HUM_WORD_PATTERN.finditer(text))
+    return any(
+        not any(start <= mention.start() and mention.end() <= end for start, end in negated_spans)
+        for mention in mentions
+    )
+
+
+# Priority mirrors podsai_inference.py's live prediction ordering: whale
+# species > sporadic noise (negative) > constant background noise.
 WHALE_CLASSES = {"resident", "transient", "humpback"}
-OTHER_CLASSES = {"bird", "human", "vessel", "jingle", "water", "other"}
+NEGATIVE_CLASSES = {"jingle", "bird"}
+BACKGROUND_CLASSES = {"vessel", "human", "water", "other", "hum"}
 # Phrases that negate "humpback" or "vessel" labels (e.g. human-written "No humpback nor vessel").
 NO_HUMPBACK_TERMS = ("no humpback", "not humpback")
 NO_VESSEL_TERMS = ("no vessel", "nor vessel", "no boat", "nor boat", "no ship", "nor ship", "no train", "nor train")
@@ -82,10 +108,25 @@ def get_corrected_class(comments: str, tags: Optional[str]) -> Optional[str]:
       ``"water"``.
     """
     if tags:
-        # Use the first tag matching a class as the corrected class if available.
-        for tag in tags.split(";"):
-            normalized_tag = tag.strip().lower()
-            if normalized_tag in WHALE_CLASSES or normalized_tag in OTHER_CLASSES:
+        normalized_tags = [tag.strip().lower() for tag in tags.split(";")]
+        normalized_tags = [
+            "vessel" if tag in VESSEL_TERMS
+            else "hum" if tag in HUM_TERMS
+            else tag
+            for tag in normalized_tags
+        ]
+
+        # Priority order regardless of tag position: see constants above.
+        for normalized_tag in normalized_tags:
+            if normalized_tag in WHALE_CLASSES:
+                return normalized_tag
+
+        for normalized_tag in normalized_tags:
+            if normalized_tag in NEGATIVE_CLASSES:
+                return normalized_tag
+
+        for normalized_tag in normalized_tags:
+            if normalized_tag in BACKGROUND_CLASSES:
                 return normalized_tag
         return "water"
 
@@ -102,6 +143,7 @@ def get_corrected_class(comments: str, tags: Optional[str]) -> Optional[str]:
     # Detect explicit negations before checking for positive keywords.
     no_humpback = any(term in text for term in NO_HUMPBACK_TERMS)
     no_vessel = any(term in text for term in NO_VESSEL_TERMS)
+    has_unnegated_hum = _has_unnegated_hum_mention(text)
 
     if any(term in text for term in RESIDENT_TERMS):
         return "resident"
@@ -111,12 +153,14 @@ def get_corrected_class(comments: str, tags: Optional[str]) -> Optional[str]:
         return "humpback"
     if any(term in text for term in BIRD_TERMS):
         return "bird"
-    if any(term in text for term in HUMAN_TERMS):
-        return "human"
-    if any(term in text for term in VESSEL_TERMS) and not no_vessel:
-        return "vessel"
     if "jingl" in text:
         return "jingle"
+    if any(term in text for term in HUMAN_TERMS):
+        return "human"
+    if has_unnegated_hum:
+        return "hum"
+    if any(term in text for term in VESSEL_TERMS) and not no_vessel:
+        return "vessel"
     if any(term in text for term in OTHER_TERMS):
         return "other"
     if "water" in text:
