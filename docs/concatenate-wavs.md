@@ -18,4 +18,4 @@ python tools/concatenate_wavs.py <directory> [--output OUTPUT_FILENAME]
 Example:
 
 ```bash
-python tools/concatenate_wavs.py ../output/wav/resident --output concatenated.wav
+python tools/concatenate_wavs.py output/wav/resident --output concatenated.wav

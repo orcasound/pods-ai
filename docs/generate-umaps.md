@@ -42,7 +42,7 @@ usage: python evaluation/generate_umaps.py
 
 ```bash
 python evaluation/generate_umaps.py \
-    --embeddings_csv ../output/csv/test_embeddings.csv \
+    --embeddings_csv output/csv/test_embeddings.csv \
     --label_type ground_truth_label \
     --output_file ground_truth_umap.png
 ```

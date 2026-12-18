@@ -57,7 +57,7 @@ pip install -r requirements-onnx.txt
 Then pass a PODS-AI-compatible ONNX file to `--model-path`:
 
 ```bash
-python models/run_inference.py sample.wav --model podsai --model-path ../podsai.onnx
+python models/run_inference.py sample.wav --model podsai --model-path podsai.onnx
 ```
 
 **Example — PODS-AI model**
