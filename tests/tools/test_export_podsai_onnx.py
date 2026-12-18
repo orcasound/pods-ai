@@ -51,7 +51,7 @@ def test_export_uses_cli_model_revision_and_batch_size(monkeypatch):
     inference_factory = Mock(return_value=inference)
     monkeypatch.setitem(
         sys.modules,
-        "podsai_inference",
+        "models.podsai.podsai_inference",
         SimpleNamespace(PodsAIInference=inference_factory),
     )
 
@@ -111,7 +111,7 @@ def test_export_rejects_raw_audio_model(monkeypatch):
     )
     monkeypatch.setitem(
         sys.modules,
-        "podsai_inference",
+        "models.podsai.podsai_inference",
         SimpleNamespace(PodsAIInference=Mock(return_value=inference)),
     )
     monkeypatch.setattr(
@@ -141,7 +141,7 @@ def test_export_rejects_dimensions_incompatible_with_runtime(monkeypatch):
     )
     monkeypatch.setitem(
         sys.modules,
-        "podsai_inference",
+        "models.podsai.podsai_inference",
         SimpleNamespace(PodsAIInference=Mock(return_value=inference)),
     )
     monkeypatch.setattr(
@@ -171,7 +171,7 @@ def test_export_uses_max_length_when_position_embeddings_cannot_resize(monkeypat
     )
     monkeypatch.setitem(
         sys.modules,
-        "podsai_inference",
+        "models.podsai.podsai_inference",
         SimpleNamespace(PodsAIInference=Mock(return_value=inference)),
     )
 
