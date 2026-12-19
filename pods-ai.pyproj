@@ -90,11 +90,18 @@
   </ItemGroup>
   <ItemGroup>
     <Folder Include="evaluation\" />
+    <Folder Include="lib\" />
     <Folder Include="models\" />
     <Folder Include="models\orcahello" />
     <Folder Include="models\podsai" />
     <Folder Include="models\podsai\training" />
     <Folder Include="tests\" />
+    <Folder Include="tests\evaluation\" />
+    <Folder Include="tests\lib\" />
+    <Folder Include="tests\models\" />
+    <Folder Include="tests\models\podsai\" />
+    <Folder Include="tests\models\podsai\training\" />
+    <Folder Include="tests\tools\" />
     <Folder Include="tools\" />
   </ItemGroup>
   <ItemGroup>

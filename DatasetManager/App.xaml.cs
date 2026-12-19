@@ -9,5 +9,20 @@ namespace DatasetManager
     /// </summary>
     public partial class App : Application
     {
+        public static CosmosDBHelper CosmosDB { get; private set; } = null!;
+
+        protected override void OnStartup(StartupEventArgs e)
+        {
+            CosmosDB = new CosmosDBHelper();
+
+            base.OnStartup(e);
+        }
+
+        protected override void OnExit(ExitEventArgs e)
+        {
+            CosmosDB?.Dispose();
+
+            base.OnExit(e);
+        }
     }
 }
