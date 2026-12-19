@@ -37,6 +37,8 @@
             <RadioButton x:Name="OneWeekRadio" Content="1w" Margin="0,0,15,0" GroupName="TimeRange" IsChecked="True"/>
             <RadioButton x:Name="TwoWeekRadio" Content="2w" Margin="0,0,15,0" GroupName="TimeRange"/>
             <RadioButton x:Name="OneMonthRadio" Content="1m" Margin="0,0,15,0" GroupName="TimeRange"/>
+            <RadioButton x:Name="ThreeMonthRadio" Content="3m" Margin="0,0,15,0" GroupName="TimeRange"/>
+            <RadioButton x:Name="OneYearRadio" Content="1y" Margin="0,0,15,0" GroupName="TimeRange"/>
         </StackPanel>
         <Button Grid.Row="5" Grid.Column="1"
                 Content="Find more false positives"

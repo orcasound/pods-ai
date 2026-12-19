@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 using CsvHelper;
+using Newtonsoft.Json.Linq;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
@@ -66,6 +67,46 @@ namespace DatasetManager
                     FormatProvider = CultureInfo.InvariantCulture,
                 });
             return LoadSamplesFromCsv(csv);
+        }
+
+        /// <summary>
+        /// Loads sample records from JSON objects.
+        /// </summary>
+        /// <remarks>Converts UTC timestamps to Pacific time when valid and falls back to the original
+        /// timestamp value when conversion fails.</remarks>
+        /// <param name="samples">The JSON objects that contain sample data.</param>
+        /// <returns>A list of sample records created from the JSON objects.</returns>
+        public static List<SampleRecord> LoadSamplesFromJson(List<JObject> samples)
+        {
+            var records = new List<SampleRecord>();
+            foreach (var sample in samples)
+            {
+                DateTime timestampUtc = sample.Value<DateTime>("timestamp").ToUniversalTime();
+                DateTimeOffset timestampOrcasiteUtc = timestampUtc.AddSeconds(-2);
+                TimeZoneInfo pacificZone = TimeZoneInfo.FindSystemTimeZoneById("Pacific Standard Time");
+                DateTimeOffset timestampPacific = TimeZoneInfo.ConvertTime(timestampUtc, pacificZone);
+                string orcasiteUtcString = timestampOrcasiteUtc.ToString("yyyy-MM-dd'T'HH'%3A'mm'%3A'ss'Z'");
+                string abbreviation = pacificZone.IsDaylightSavingTime(timestampPacific) ? "PDT" : "PST";
+                string pacificString = timestampPacific.ToString("yyyy_MM_dd_HH_mm_ss") + "_" + abbreviation;
+                string nodeName = sample.SelectToken("location.id")?.Value<string>() ?? "";
+                string nodeSlug = nodeName.Replace("rpi_", "").Replace("_", "-").ToLower();
+                string moderatedTags = sample.Value<string>("tags") ?? "";
+                string category = moderatedTags.Split(";").FirstOrDefault() ?? "";
+
+                var record = new SampleRecord
+                {
+                    Category = category,
+                    NodeName = nodeName,
+                    StartTimestamp = pacificString,
+                    URI = $"https://live.orcasound.net/bouts/new/{nodeSlug}?time={orcasiteUtcString}",
+                    Description = sample.Value<string>("comments") ?? "",
+                    Source = "fp_machine",
+                    Confidence = 100,
+                    ModeratedTags = moderatedTags,
+                };
+                records.Add(record);
+            }
+            return records;
         }
 
         /// <summary>
@@ -271,6 +312,16 @@ namespace DatasetManager
         }
 
         /// <summary>
+        /// Recomputes the Stats collection from the current samples and WAV files,
+        /// then reapplies the model comparison results.
+        /// </summary>
+        private void RefreshStats()
+        {
+            PopulateStats(TrainingSamples, TestingSamples, _trainingWavs, _testingWavs);
+            ReadModelComparison();
+        }
+
+        /// <summary>
         /// Loads the dataset repository from the specified root path,
         /// reading training and testing samples from CSV files and
         /// populating the corresponding collections. If the CSV files
@@ -337,9 +388,7 @@ namespace DatasetManager
                 ? Directory.GetFiles(testingWavPath, "*.wav", SearchOption.AllDirectories).ToList()
                 : new List<string>();
 
-            repository.PopulateStats(repository.TrainingSamples, repository.TestingSamples, repository._trainingWavs, repository._testingWavs);
-
-            repository.ReadModelComparison();
+            repository.RefreshStats();
 
             return repository;
         }
@@ -485,6 +534,9 @@ namespace DatasetManager
                 _unsavedTestingAcceptances.Add(testingSample);
             }
             SaveReviewState();
+
+            // Refresh stats so UI shows updated counts after accepting a sample.
+            RefreshStats();
         }
 
         /// <summary>
@@ -636,7 +688,7 @@ namespace DatasetManager
             SaveReviewState();
 
             // Refresh stats so UI shows updated counts after accepting a sample
-            PopulateStats(TrainingSamples, TestingSamples, _trainingWavs, _testingWavs);
+            RefreshStats();
         }
 
         /// <summary>
