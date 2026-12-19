@@ -14,7 +14,7 @@ are not the trainer's held-out split metrics.
 ## Command syntax
 
 ```text
-python src/compare_models.py [options]
+python evaluation/compare_models.py [options]
 ```
 
 | Option | Description |
@@ -44,7 +44,7 @@ Built-in model names map to these inference backends:
 Unknown names cause an error before model loading. The WAV directory must
 exist and contain at least one category WAV file. Supported background
 categories include `other`, `abiotic`, `water`, `vessel`, `jingle`, `human`,
-and `bird`.
+`bird`, and `hum`.
 
 Each run prints `dataset_version` in its log and comparison summary. The
 version source is unambiguous: a present JSON sidecar must contain a valid
@@ -79,7 +79,7 @@ For ONNX inference, install the optional dependencies from
 against an ONNX model:
 
 ```text
-python src/compare_models.py --models podsai,custom --custom-model-path podsai.onnx
+python evaluation/compare_models.py --models podsai,custom --custom-model-path podsai.onnx
 ```
 
 Custom models are PODS-AI-compatible multi-class models. They use the same
@@ -100,7 +100,7 @@ For example, compare the existing aggregation paths with consecutive and
 non-consecutive two-segment gates:
 
 ```bash
-python src/compare_models.py --models podsai \
+python evaluation/compare_models.py --models podsai \
     --podsai-variant default \
     --podsai-variant "events3=default,min_num_positive_calls_threshold=3" \
     --podsai-variant thresholded=mean_thresholded \
@@ -160,7 +160,7 @@ input and result contract is:
   positive-event threshold is 2, scaled down for shorter clips.
 - The Hugging Face audio-classification configuration provides `id2label` and
   `label2id` and includes at least one supported background label: `other`,
-  `abiotic`, `water`, `vessel`, `jingle`, `human`, or `bird`.
+  `abiotic`, `water`, `vessel`, `jingle`, `human`, `bird`, or `hum`.
 - The prediction mapping contains `global_prediction_label`,
   `global_confidence`, `local_predictions`, `local_confidences`, and
   `per_class_probabilities`. `global_prediction_labels` may also be present.
@@ -196,9 +196,10 @@ not printed by the CLI.
 - `oldpodsai`, `podsai`, and `custom` use the expected category's
   membership in `global_prediction_labels`; older output falls back to
   `global_prediction_label`.
-- For an `abiotic` sample, `water`, `vessel`, and `jingle` predictions also
-  count as correct. Specific ground-truth categories still require a matching
-  prediction. The confusion matrix and whale metrics retain the original labels.
+- For an `abiotic` sample, `water`, `vessel`, `jingle`, and `hum` predictions
+  also count as correct. Specific ground-truth categories still require a
+  matching prediction. The confusion matrix and whale metrics retain the
+  original labels.
 - Macro F1 covers `resident`, `transient`, and `humpback` classes present in
   the evaluated samples, either as the correct class or the predicted class.
 - `[R|T|H]FP%` is the fraction of non-class samples predicted as that class.
@@ -211,19 +212,19 @@ not printed by the CLI.
 Evaluate the built-in models on all available samples:
 
 ```bash
-python src/compare_models.py
+python evaluation/compare_models.py
 ```
 
 Evaluate a local custom model:
 
 ```bash
-python src/compare_models.py --models custom --custom-model-path ./models/my-detector
+python evaluation/compare_models.py --models custom --custom-model-path ./models/my-detector
 ```
 
 Evaluate a Hugging Face custom model with a pinned revision:
 
 ```bash
-python src/compare_models.py \
+python evaluation/compare_models.py \
     --models podsai,custom \
     --custom-model-path my-org/my-whale-detector \
     --custom-model-revision d66c75205e3d229aa5fe875cb27bc90304654fcd
@@ -232,7 +233,7 @@ python src/compare_models.py \
 Evaluate OrcaHello at a specific Hugging Face revision:
 
 ```bash
-python src/compare_models.py \
+python evaluation/compare_models.py \
     --models orcahello \
     --orcahello-model-revision 0123456789abcdef0123456789abcdef01234567
 ```
@@ -240,5 +241,5 @@ python src/compare_models.py \
 Limit evaluation to resident samples and ten files:
 
 ```bash
-python src/compare_models.py --category resident --max-samples 10
+python evaluation/compare_models.py --category resident --max-samples 10
 ```

@@ -9,17 +9,17 @@ input file.
 Run from the repository root:
 
 ```bash
-python src/make_spectrograms.py
+python tools/make_spectrograms.py
 ```
 
 Generate a spectrogram for only one WAV file:
 
 ```bash
-python src/make_spectrograms.py path/to/audio.wav
+python tools/make_spectrograms.py path/to/audio.wav
 ```
 
 Display command-line usage:
 
 ```bash
-python src/make_spectrograms.py --help
+python tools/make_spectrograms.py --help
 ```

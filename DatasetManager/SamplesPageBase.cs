@@ -184,7 +184,7 @@ namespace DatasetManager
         /// <param name="sample">The sample record for which inference is requested.</param>
         protected async void SamplesGrid_InferenceRequested(object? sender, SampleRecord sample)
         {
-            string result = await RunPythonAsync("src\\run_inference.py", GetInferenceArguments(sample));
+            string result = await RunPythonAsync("models\\run_inference.py", GetInferenceArguments(sample));
 
             double confidence;
             string tag = FindTagsInOutput("Global prediction: ", result, out confidence);

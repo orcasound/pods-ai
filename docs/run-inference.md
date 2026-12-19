@@ -35,7 +35,7 @@ usage: python run_inference.py [wav_file]
 | `--start-timestamp-utc` | UTC **start** timestamp used with `--node-name` (format: `YYYY-MM-DDTHH:MM:SSZ`) |
 | `--set` | With `--node-name`: `training` downloads a 3-second clip, `testing` (default) downloads a 60-second clip. Ignored when `wav_file` is given |
 | `--model` | Model type: `podsai` (default) or `orcahello` |
-| `--type` | PODS-AI model variant used with `--model podsai`: `ast` (default) or `wav2vec2` (older model variant). These map to the currently pinned revisions in `src/run_inference.py` |
+| `--type` | PODS-AI model variant used with `--model podsai`: `ast` (default) or `wav2vec2` (older model variant). These map to the currently pinned revisions in `models/run_inference.py` |
 | `--model-path` | Path to model directory, HuggingFace Hub model ID, or PODS-AI ONNX file. Defaults to `orcasound/orcahello-srkw-detector-v1` for `orcahello`; defaults to `davethaler/whale-call-detector` for `podsai` |
 | `--segment-threshold` | Optional PODS-AI local segment qualification threshold. Defaults to the model's `threshold` value |
 | `--aggregation-threshold` | Optional PODS-AI threshold for positive clip qualification. Defaults to the model's `threshold` value |
@@ -57,15 +57,13 @@ pip install -r requirements-onnx.txt
 Then pass a PODS-AI-compatible ONNX file to `--model-path`:
 
 ```bash
-cd src
-python run_inference.py sample.wav --model podsai --model-path ../podsai.onnx
+python models/run_inference.py sample.wav --model podsai --model-path podsai.onnx
 ```
 
 **Example — PODS-AI model**
 
 ```bash
-cd src
-python run_inference.py sample.wav --model podsai
+python models/run_inference.py sample.wav --model podsai
 ```
 
 Output:
@@ -142,8 +140,7 @@ git submodule update --init external/orcahello
 Then run inference:
 
 ```bash
-cd src
-python run_inference.py sample.wav --model orcahello
+python models/run_inference.py sample.wav --model orcahello
 ```
 
 Output:

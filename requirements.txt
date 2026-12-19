@@ -29,3 +29,5 @@ datasets==5.1.0
 accelerate>=0.20.0
 evaluate>=0.4.0
 scikit-learn>=1.3.0
+umap-learn
+dotenv

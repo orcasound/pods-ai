@@ -26,7 +26,7 @@ that overlap in embedding space, and diagnosing distribution shifts between
 training, validation, and real-world datasets.
 
 ```
-usage: python generate_umaps.py
+usage: python evaluation/generate_umaps.py
        --embeddings_csv PATH
        --label_type {ground_truth_label,predicted_label,global_prediction_label}
        --output_file OUTPUT.png
@@ -41,9 +41,8 @@ usage: python generate_umaps.py
 **Example — visualize ground-truth labels**
 
 ```bash
-cd src
-python generate_umaps.py \
-    --embeddings_csv ../output/csv/test_embeddings.csv \
+python evaluation/generate_umaps.py \
+    --embeddings_csv output/csv/test_embeddings.csv \
     --label_type ground_truth_label \
     --output_file ground_truth_umap.png
 ```
