@@ -16,7 +16,7 @@ usage: download_wavs.py [-h] [--validate-only] [--training-csv-path TRAINING_CSV
                         [--dclde-wav-root DCLDE_WAV_ROOT]
 
 Download PODS-AI training, testing, and optional DCLDE Orcasound WAVs. Run from the repository root as python
-src/download_wavs.py.
+tools/download_wavs.py.
 
 options:
   -h, --help            show this help message and exit

@@ -12,12 +12,10 @@ and mono clips are duplicated for stereo output. Other channel-count mismatches
 are skipped with a warning. The separator beep uses every output channel.
 
 ```bash
-cd src
-python concatenate_wavs.py <directory> [--output OUTPUT_FILENAME]
+python tools/concatenate_wavs.py <directory> [--output OUTPUT_FILENAME]
 ```
 
 Example:
 
 ```bash
-cd src
-python concatenate_wavs.py ../output/wav/resident --output concatenated.wav
+python tools/concatenate_wavs.py output/wav/resident --output concatenated.wav

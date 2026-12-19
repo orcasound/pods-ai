@@ -4,7 +4,7 @@
     <SchemaVersion>2.0</SchemaVersion>
     <ProjectGuid>374cfa2a-7626-4e39-a61f-20af1688caa5</ProjectGuid>
     <ProjectHome>.</ProjectHome>
-    <StartupFile>src\compare_models.py</StartupFile>
+    <StartupFile>evaluation\compare_models.py</StartupFile>
     <SearchPath>
     </SearchPath>
     <WorkingDirectory>.</WorkingDirectory>
@@ -31,52 +31,71 @@
     <EnableUnmanagedDebugging>false</EnableUnmanagedDebugging>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="src\add_samples.py" />
-    <Compile Include="src\audio_utils.py" />
-    <Compile Include="src\build-readme.py" />
-    <Compile Include="src\compare_models.py" />
-    <Compile Include="src\concatenate_wavs.py" />
-    <Compile Include="src\download_wavs.py" />
-    <Compile Include="src\generate_embeddings.py" />
-    <Compile Include="src\LiveInferenceOrchestrator.py" />
-    <Compile Include="src\make_spectrograms.py" />
-    <Compile Include="src\manual_samples_utils.py" />
-    <Compile Include="src\mcp_server.py" />
-    <Compile Include="src\model_inference.py" />
-    <Compile Include="src\model_revisions.py" />
-    <Compile Include="src\orcahello_inference.py" />
-    <Compile Include="src\orcasite_feeds.py" />
-    <Compile Include="src\podsai_inference.py" />
-    <Compile Include="src\process_false_negatives.py" />
-    <Compile Include="src\process_false_positives.py" />
-    <Compile Include="src\process_humpback_wavs.py" />
-    <Compile Include="src\run_inference.py" />
-    <Compile Include="src\spectrogram_visualizer.py" />
-    <Compile Include="src\train_podsai_model.py" />
-    <Compile Include="src\testing_dataset.py" />
+    <Compile Include="evaluation\compare_models.py" />
+    <Compile Include="evaluation\generate_embeddings.py" />
+    <Compile Include="evaluation\generate_umaps.py" />
+    <Compile Include="evaluation\testing_dataset.py" />
+    <Compile Include="lib\audio_utils.py" />
+    <Compile Include="lib\orca_hls.py" />
+    <Compile Include="lib\orcasite_feeds.py" />
+    <Compile Include="models\model_inference.py" />
+    <Compile Include="models\run_inference.py" />
+    <Compile Include="models\orcahello\orcahello_inference.py" />
+    <Compile Include="models\podsai\LiveInferenceOrchestrator.py" />
+    <Compile Include="models\podsai\model_revisions.py" />
+    <Compile Include="models\podsai\podsai_inference.py" />
+    <Compile Include="models\podsai\podsai_onnx_inference.py" />
+    <Compile Include="models\podsai\training\add_samples.py" />
+    <Compile Include="models\podsai\training\manual_samples_utils.py" />
+    <Compile Include="models\podsai\training\process_false_negatives.py" />
+    <Compile Include="models\podsai\training\process_false_positives.py" />
+    <Compile Include="models\podsai\training\process_humpback_wavs.py" />
+    <Compile Include="models\podsai\training\process_testing_set_mispredictions.py" />
+    <Compile Include="models\podsai\training\train_podsai_model.py" />
+    <Compile Include="tools\build-readme.py" />
+    <Compile Include="tools\concatenate_wavs.py" />
+    <Compile Include="tools\download_wavs.py" />
+    <Compile Include="tools\export_podsai_onnx.py" />
+    <Compile Include="tools\make_spectrograms.py" />
+    <Compile Include="tools\mcp_server.py" />
+    <Compile Include="tools\spectrogram_visualizer.py" />
+    <Compile Include="tools\validate_podsai_onnx.py" />
     <Compile Include="tests\conftest.py" />
-    <Compile Include="tests\test_build_readme.py" />
-    <Compile Include="tests\test_add_samples.py" />
-    <Compile Include="tests\test_audio_utils.py" />
-    <Compile Include="tests\test_compare_models.py" />
-    <Compile Include="tests\test_download_wavs_dclde.py" />
-    <Compile Include="tests\test_export_podsai_onnx.py" />
-    <Compile Include="tests\test_generate_embeddings.py" />
-    <Compile Include="tests\test_download_wavs.py" />
-    <Compile Include="tests\test_inference_event_aggregation.py" />
-    <Compile Include="tests\test_live_inference_orchestrator.py" />
-    <Compile Include="tests\test_mcp_server.py" />
-    <Compile Include="tests\test_podsai_inference.py" />
-    <Compile Include="tests\test_process_false_negatives.py" />
-    <Compile Include="tests\test_process_false_positives.py" />
-    <Compile Include="tests\test_spectrogram_visualizer.py" />
-    <Compile Include="tests\test_run_inference.py" />
-    <Compile Include="tests\test_train_podsai_model.py" />
-    <Compile Include="tests\test_testing_dataset.py" />
+    <Compile Include="tests\evaluation\test_compare_models.py" />
+    <Compile Include="tests\evaluation\test_generate_embeddings.py" />
+    <Compile Include="tests\evaluation\test_testing_dataset.py" />
+    <Compile Include="tests\lib\test_audio_utils.py" />
+    <Compile Include="tests\models\test_inference_event_aggregation.py" />
+    <Compile Include="tests\models\test_model_inference.py" />
+    <Compile Include="tests\models\test_run_inference.py" />
+    <Compile Include="tests\models\podsai\test_live_inference_orchestrator.py" />
+    <Compile Include="tests\models\podsai\test_podsai_inference.py" />
+    <Compile Include="tests\models\podsai\test_podsai_onnx_inference.py" />
+    <Compile Include="tests\models\podsai\training\test_add_samples.py" />
+    <Compile Include="tests\models\podsai\training\test_manual_samples_utils.py" />
+    <Compile Include="tests\models\podsai\training\test_process_false_negatives.py" />
+    <Compile Include="tests\models\podsai\training\test_process_false_positives.py" />
+    <Compile Include="tests\models\podsai\training\test_process_humpback_wavs.py" />
+    <Compile Include="tests\models\podsai\training\test_process_testing_set_mispredictions.py" />
+    <Compile Include="tests\models\podsai\training\test_train_podsai_model.py" />
+    <Compile Include="tests\tools\test_build_readme.py" />
+    <Compile Include="tests\tools\test_concatenate_wavs.py" />
+    <Compile Include="tests\tools\test_download_wavs.py" />
+    <Compile Include="tests\tools\test_download_wavs_dclde.py" />
+    <Compile Include="tests\tools\test_export_podsai_onnx.py" />
+    <Compile Include="tests\tools\test_make_spectrograms.py" />
+    <Compile Include="tests\tools\test_mcp_server.py" />
+    <Compile Include="tests\tools\test_spectrogram_visualizer.py" />
+    <Compile Include="tests\tools\test_validate_podsai_onnx.py" />
   </ItemGroup>
   <ItemGroup>
+    <Folder Include="evaluation\" />
+    <Folder Include="models\" />
+    <Folder Include="models\orcahello" />
+    <Folder Include="models\podsai" />
+    <Folder Include="models\podsai\training" />
     <Folder Include="tests\" />
-    <Folder Include="src\" />
+    <Folder Include="tools\" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="MCP_USAGE.md" />

@@ -1,6 +1,6 @@
 # LiveInferenceSystem Container
 
-`LiveInferenceSystem/` packages `src/LiveInferenceOrchestrator.py` as a Docker container for
+`LiveInferenceSystem/` packages `models/podsai/LiveInferenceOrchestrator.py` as a Docker container for
 production deployment to Azure Kubernetes Service (AKS), following the same pattern used by
 [OrcaHello's InferenceSystem](https://github.com/orcasound/orcahello/tree/main/InferenceSystem).
 The two containers can run side-by-side in the same Kubernetes cluster without conflicts.

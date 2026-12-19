@@ -117,7 +117,7 @@ namespace DatasetManager
 
                 string timestamp = GetStartTimePSTStringForPastDays(days);
 
-                string result = await RunPythonAsync(@"src\process_false_positives.py", $"--set testing --start {timestamp} --end now --category {Category}");
+                string result = await RunPythonAsync(@"models\podsai\training\process_false_positives.py", $"--set testing --start {timestamp} --end now --category {Category}");
 
                 ProposeSamplesFromText(result, $"Proposed rows for output/csv/testing_60s_samples.csv:");
             }
@@ -147,7 +147,7 @@ namespace DatasetManager
 
                 string timestamp = GetStartTimePSTStringForPastDays(days);
                 string result = await RunPythonAsync(
-                    @"src\process_false_negatives.py",
+                    @"models\podsai\training\process_false_negatives.py",
                     $"--set testing --start {timestamp} --end now --no-append");
 
                 ProposeSamplesFromText(
