@@ -169,13 +169,28 @@ namespace DatasetManager
 
                 // Query CosmosDB for false positives and propose new testing samples.
                 var query = new Microsoft.Azure.Cosmos.QueryDefinition(
-                    "SELECT TOP 100 * FROM c " +
+                    "SELECT TOP 500 * FROM c " +
                     "WHERE c.tags = @category AND c.timestamp > @timestamp " +
+                    "AND c.reviewed = true AND c.SRKWFound = \"no\" " +
                     "ORDER BY c.timestamp DESC")
                     .WithParameter("@category", Category)
                     .WithParameter("@timestamp", timestamp);
-                List<JObject> results = await App.CosmosDB.QueryAsync(query);
-                ProposeSamplesFromJson(results);
+                try
+                {
+                    if (App.CosmosDB == null)
+                    {
+                        LogViewer.AppendError(App.CosmosUnavailableReason);
+                        return;
+                    }
+
+                    List<JObject> results = await App.CosmosDB.QueryAsync(query);
+                    ProposeSamplesFromJson(results);
+                }
+                catch (Exception ex)
+                {
+                    LogViewer.AppendError($"CosmosDB query failed: {ex.Message}");
+                    return;
+                }
             }
 
             NavigationService?.Navigate(new AddTestingSamplesPage(Repository, Category));

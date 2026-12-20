@@ -9,11 +9,24 @@ namespace DatasetManager
     /// </summary>
     public partial class App : Application
     {
-        public static CosmosDBHelper CosmosDB { get; private set; } = null!;
+        public static CosmosDBHelper? CosmosDB { get; private set; }
+
+        public static bool IsCosmosAvailable => CosmosDB != null;
+
+        public static string CosmosUnavailableReason { get; private set; } = "";
 
         protected override void OnStartup(StartupEventArgs e)
         {
-            CosmosDB = new CosmosDBHelper();
+            try
+            {
+                CosmosDB = new CosmosDBHelper();
+            }
+            catch (Exception ex)
+            {
+                // Cosmos is only needed for finding false positives; local review, inference, and Save still work.
+                CosmosDB = null;
+                CosmosUnavailableReason = $"CosmosDB is unavailable: {ex.Message}";
+            }
 
             base.OnStartup(e);
         }

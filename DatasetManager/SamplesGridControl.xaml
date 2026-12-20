@@ -111,7 +111,7 @@
                     <Style TargetType="DataGridCell">
                         <Setter Property="Visibility"
                     Value="{Binding RelativeSource={RelativeSource AncestorType=UserControl},
-                    Path=ShowRemoveButtons,
+                    Path=ShowRemoveButton,
                     Converter={StaticResource BoolToVisibilityConverter}}" />
                     </Style>
                 </DataGridTemplateColumn.CellStyle>

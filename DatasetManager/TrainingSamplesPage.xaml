@@ -42,7 +42,7 @@
             <RadioButton x:Name="ThreeMonthRadio" Content="3m" Margin="0,0,15,0" GroupName="FalseNegativeTimeRange"/>
             <RadioButton x:Name="OneYearRadio" Content="1y" Margin="0,0,15,0" GroupName="FalseNegativeTimeRange"/>
         </StackPanel>
-        <Button Grid.Row="5" Grid.Column="2"
+        <Button Grid.Row="4" Grid.Column="2"
                 Content="Find more false positives"
                 Click="MoreFalsePositives_Click"
                 Width="Auto"
@@ -51,6 +51,7 @@
                 <MultiBinding Converter="{StaticResource AndBooleanConverter}">
                     <Binding ElementName="SamplesGridControl" Path="InferenceEnabled"/>
                     <Binding Path="IsNotResident"/>
+                    <Binding Path="IsCosmosAvailable"/>
                 </MultiBinding>
             </Button.IsEnabled>
         </Button>

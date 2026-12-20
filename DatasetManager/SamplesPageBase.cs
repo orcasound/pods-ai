@@ -1,10 +1,10 @@
 ﻿// Copyright (c) PODS-AI contributors
 // SPDX-License-Identifier: MIT
 
-using Newtonsoft.Json.Linq;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -204,13 +204,17 @@ namespace DatasetManager
 
         public bool IsNotResident => !string.Equals(Category, "resident", StringComparison.OrdinalIgnoreCase);
 
+        public bool IsCosmosAvailable => App.IsCosmosAvailable;
+
+        public string CosmosUnavailableReason => App.CosmosUnavailableReason;
+
         public ICollectionView Samples { get; }
 
         protected string GetStartTimeUTCStringForPastDays(int days)
         {
             DateTimeOffset pastDaysAgoUtc =
                 DateTimeOffset.UtcNow.AddDays(-days);
-            return pastDaysAgoUtc.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'");
+            return pastDaysAgoUtc.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
         }
 
         protected SamplesPageBase(DatasetRepository repository, ObservableCollection<SampleRecord> samples, string category)

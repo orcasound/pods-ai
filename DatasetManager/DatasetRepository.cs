@@ -88,7 +88,7 @@ namespace DatasetManager
                 // Orcasound URL starts 2 seconds before the prediction.
                 DateTimeOffset timestampOrcasiteUtc = timestampUtc.AddSeconds(-2);
 
-                DateTimeOffset timestampPacific = TimeZoneInfo.ConvertTime(timestampUtc, pacificZone);
+                DateTimeOffset timestampPacific = TimeZoneInfo.ConvertTime(new DateTimeOffset(timestampUtc), pacificZone);
                 string orcasiteUtcString = timestampOrcasiteUtc.ToString("yyyy-MM-dd'T'HH'%3A'mm'%3A'ss'Z'");
                 string abbreviation = pacificZone.IsDaylightSavingTime(timestampPacific) ? "PDT" : "PST";
                 string pacificString = timestampPacific.ToString("yyyy_MM_dd_HH_mm_ss") + "_" + abbreviation;
@@ -611,6 +611,7 @@ namespace DatasetManager
 
             // Refresh stats so UI shows updated counts after accepting a sample.
             RefreshStats();
+            Save();
         }
 
         /// <summary>
@@ -629,6 +630,7 @@ namespace DatasetManager
             TrainingSamples.Remove(trainingSample);
             SaveReviewState();
             RefreshStats();
+            Save();
         }
 
         /// <summary>
@@ -778,6 +780,7 @@ namespace DatasetManager
 
             // Refresh stats so UI shows updated counts after accepting a sample
             RefreshStats();
+            Save();
         }
 
         /// <summary>

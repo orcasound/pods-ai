@@ -49,6 +49,7 @@
                 <MultiBinding Converter="{StaticResource AndBooleanConverter}">
                     <Binding ElementName="SamplesGridControl" Path="InferenceEnabled"/>
                     <Binding Path="IsNotResident"/>
+                    <Binding Path="IsCosmosAvailable"/>
                 </MultiBinding>
             </Button.IsEnabled>
         </Button>
