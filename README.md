@@ -195,6 +195,11 @@ To add new training samples for the "resident" class:
 1. Click on the cell in the "resident" row and the "# Training Samples" column.
 2. Click "Find more false negatives".
 
+To add new training samples for any other class:
+
+1. Click on the cell in the row for the class and the "# Training Samples" column.
+2. Click "Find more false positives".
+
 ## Training a New Model
 
 To have GitHub train a new model from the latest `main` branch:

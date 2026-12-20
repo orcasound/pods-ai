@@ -50,16 +50,9 @@ namespace DatasetManager
             return pastDaysAgoPacific.ToString("yyyy_MM_dd_HH_mm_ss") + "_PST";
         }
 
-        private string GetStartTimeUTCStringForPastDays(int days)
-        {
-            DateTimeOffset pastDaysAgoUtc =
-                DateTimeOffset.UtcNow.AddDays(-days);
-            return pastDaysAgoUtc.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'");
-        }
-
         private void ProposeSamplesFromJson(List<JObject> results)
         {
-            List<SampleRecord> newTestingSamples = DatasetRepository.LoadSamplesFromJson(results);
+            List<SampleRecord> newTestingSamples = DatasetRepository.LoadTestingSamplesFromJson(results);
             ProposeSamplesFromList(newTestingSamples);
         }
 
@@ -155,8 +148,8 @@ namespace DatasetManager
         /// <summary>
         /// Handles the click event for the "More False Positives" button.  If
         /// there are no proposed testing samples for the current category, it
-        /// runs a Python script to process false positives and proposes new
-        /// testing samples.  Finally, it navigates to the AddTestingSamplesPage.
+        /// queries the database and proposes new testing samples.  Finally,
+        /// it navigates to the AddTestingSamplesPage.
         /// </summary>
         /// <param name="sender">The source of the event.</param>
         /// <param name="e">The event data.</param>

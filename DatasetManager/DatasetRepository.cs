@@ -70,20 +70,24 @@ namespace DatasetManager
         }
 
         /// <summary>
-        /// Loads sample records from JSON objects.
+        /// Loads 60-second testing sample records from JSON objects.
         /// </summary>
         /// <remarks>Converts UTC timestamps to Pacific time when valid and falls back to the original
         /// timestamp value when conversion fails.</remarks>
         /// <param name="samples">The JSON objects that contain sample data.</param>
         /// <returns>A list of sample records created from the JSON objects.</returns>
-        public static List<SampleRecord> LoadSamplesFromJson(List<JObject> samples)
+        public static List<SampleRecord> LoadTestingSamplesFromJson(List<JObject> samples)
         {
             var records = new List<SampleRecord>();
+            TimeZoneInfo pacificZone = TimeZoneInfo.FindSystemTimeZoneById("Pacific Standard Time");
+
             foreach (var sample in samples)
             {
                 DateTime timestampUtc = sample.Value<DateTime>("timestamp").ToUniversalTime();
+
+                // Orcasound URL starts 2 seconds before the prediction.
                 DateTimeOffset timestampOrcasiteUtc = timestampUtc.AddSeconds(-2);
-                TimeZoneInfo pacificZone = TimeZoneInfo.FindSystemTimeZoneById("Pacific Standard Time");
+
                 DateTimeOffset timestampPacific = TimeZoneInfo.ConvertTime(timestampUtc, pacificZone);
                 string orcasiteUtcString = timestampOrcasiteUtc.ToString("yyyy-MM-dd'T'HH'%3A'mm'%3A'ss'Z'");
                 string abbreviation = pacificZone.IsDaylightSavingTime(timestampPacific) ? "PDT" : "PST";
@@ -105,6 +109,76 @@ namespace DatasetManager
                     ModeratedTags = moderatedTags,
                 };
                 records.Add(record);
+            }
+            return records;
+        }
+
+        /// <summary>
+        /// Loads 3-second training sample records from JSON objects.
+        /// </summary>
+        /// <remarks>Converts UTC timestamps to Pacific time when valid and falls back to the original
+        /// timestamp value when conversion fails.</remarks>
+        /// <param name="samples">The JSON objects that contain sample data.</param>
+        /// <returns>A list of sample records created from the JSON objects.</returns>
+        public static List<SampleRecord> LoadTrainingSamplesFromJson(List<JObject> samples)
+        {
+            var records = new List<SampleRecord>();
+            TimeZoneInfo pacificZone = TimeZoneInfo.FindSystemTimeZoneById("Pacific Standard Time");
+
+            foreach (var sample in samples)
+            {
+                DateTime startTimestampUtc = sample.Value<DateTime>("timestamp").ToUniversalTime();
+                string nodeName = sample.SelectToken("location.id")?.Value<string>() ?? "";
+                string nodeSlug = nodeName.Replace("rpi_", "").Replace("_", "-").ToLower();
+                string moderatedTags = sample.Value<string>("tags") ?? "";
+                string category = moderatedTags.Split(";").FirstOrDefault() ?? "";
+
+                var predictions = sample["predictions"] as JArray;
+                if (predictions == null)
+                {
+                    continue;
+                }
+
+                foreach (var prediction in predictions)
+                {
+                    // Offset from the beginning of the audio sample.
+                    double startTime = prediction.Value<double>("startTime");
+                    double confidence = prediction.Value<double>("confidence");
+
+                    // Calculate the timestamp for this prediction.
+                    DateTime predictionTimestampUtc = startTimestampUtc.AddSeconds(startTime);
+
+                    // Orcasound URL starts 2 seconds before the prediction.
+                    DateTime orcasiteTimestampUtc = predictionTimestampUtc.AddSeconds(-2);
+
+                    DateTimeOffset timestampPacific =
+                        TimeZoneInfo.ConvertTime(
+                            new DateTimeOffset(predictionTimestampUtc),
+                            pacificZone);
+
+                    string orcasiteUtcString =
+                        orcasiteTimestampUtc.ToString("yyyy-MM-dd'T'HH'%3A'mm'%3A'ss'Z'");
+
+                    string abbreviation =
+                        pacificZone.IsDaylightSavingTime(timestampPacific) ? "PDT" : "PST";
+
+                    string pacificString =
+                        timestampPacific.ToString("yyyy_MM_dd_HH_mm_ss") + "_" + abbreviation;
+
+                    var record = new SampleRecord
+                    {
+                        Category = category,
+                        NodeName = nodeName,
+                        StartTimestamp = pacificString,
+                        URI = $"https://live.orcasound.net/bouts/new/{nodeSlug}?time={orcasiteUtcString}",
+                        Description = sample.Value<string>("comments") ?? "",
+                        Source = "fp_machine",
+                        Confidence = (decimal)(confidence * 100),
+                        ModeratedTags = moderatedTags,
+                    };
+
+                    records.Add(record);
+                }
             }
             return records;
         }
@@ -550,6 +624,13 @@ namespace DatasetManager
             SaveReviewState();
         }
 
+        public void RemoveTrainingSample(SampleRecord trainingSample)
+        {
+            TrainingSamples.Remove(trainingSample);
+            SaveReviewState();
+            RefreshStats();
+        }
+
         /// <summary>
         /// Saves the proposed, accepted, and rejected training and testing sample review state.
         /// </summary>
@@ -685,6 +766,14 @@ namespace DatasetManager
             {
                 _unsavedTrainingAcceptances.Add(trainingSample);
             }
+
+            // Now remove from ProposedTrainingSamples any others that overlap with the added sample.
+            List<SampleRecord> proposedOverlaps = FindOverlapsIn(ProposedTrainingSamples, 3, trainingSample, 3);
+            foreach (var overlap in proposedOverlaps)
+            {
+                ProposedTrainingSamples.Remove(overlap);
+            }
+
             SaveReviewState();
 
             // Refresh stats so UI shows updated counts after accepting a sample
