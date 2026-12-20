@@ -262,6 +262,7 @@ namespace DatasetManager
             try
             {
                 await OrcaHelloHelper.UpdateModeratedTagsAsync(filteredSamples);
+                Repository.Save();
             }
             finally
             {
