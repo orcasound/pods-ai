@@ -352,4 +352,4 @@ dotnet run --project DatasetManager/DatasetManager.csproj
 Set the `AZURE_COSMOS_CONNECTIONSTRING` environment variable to the connection string for the aifororcasmetadatastore
 Azure Cosmos DB account.
 
-The app reads `output/csv/training_3s_samples.csv` and `output/csv/testing_60s_samples.csv`, and uses WAVs under `output/wav` and `output/testing-wav`. To run it against a repository checkout elsewhere, pass that checkout’s path after `--`. Use **Save** on the overview page to write accepted dataset changes back to the CSV files. If the app closes before saving, accepted proposals return to the review queue.
+The app reads `output/csv/training_3s_samples.csv` and `output/csv/testing_60s_samples.csv`, and uses WAVs under `output/wav` and `output/testing-wav`. To run it against a repository checkout elsewhere, pass that checkout’s path after `--`.

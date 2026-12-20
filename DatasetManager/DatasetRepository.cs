@@ -625,8 +625,14 @@ namespace DatasetManager
             SaveReviewState();
         }
 
+        /// <summary>
+        /// Removes a training sample from the training set and records it as rejected.
+        /// </summary>
+        /// <remarks>Updates the review state, statistics, and saved dataset.</remarks>
+        /// <param name="trainingSample">The training sample to reject and remove.</param>
         public void RemoveTrainingSample(SampleRecord trainingSample)
         {
+            RejectedTrainingSamples.Add(trainingSample);
             TrainingSamples.Remove(trainingSample);
             SaveReviewState();
             RefreshStats();
