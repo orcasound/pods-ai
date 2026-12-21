@@ -89,9 +89,9 @@ namespace DatasetManager
                 DateTimeOffset timestampOrcasiteUtc = timestampUtc.AddSeconds(-2);
 
                 DateTimeOffset timestampPacific = TimeZoneInfo.ConvertTime(new DateTimeOffset(timestampUtc), pacificZone);
-                string orcasiteUtcString = timestampOrcasiteUtc.ToString("yyyy-MM-dd'T'HH'%3A'mm'%3A'ss'Z'");
+                string orcasiteUtcString = timestampOrcasiteUtc.ToString("yyyy-MM-dd'T'HH'%3A'mm'%3A'ss'Z'", CultureInfo.InvariantCulture);
                 string abbreviation = pacificZone.IsDaylightSavingTime(timestampPacific) ? "PDT" : "PST";
-                string pacificString = timestampPacific.ToString("yyyy_MM_dd_HH_mm_ss") + "_" + abbreviation;
+                string pacificString = timestampPacific.ToString("yyyy_MM_dd_HH_mm_ss", CultureInfo.InvariantCulture) + "_" + abbreviation;
                 string nodeName = sample.SelectToken("location.id")?.Value<string>() ?? "";
                 string nodeSlug = nodeName.Replace("rpi_", "").Replace("_", "-").ToLower();
                 string moderatedTags = sample.Value<string>("tags") ?? "";
@@ -157,13 +157,13 @@ namespace DatasetManager
                             pacificZone);
 
                     string orcasiteUtcString =
-                        orcasiteTimestampUtc.ToString("yyyy-MM-dd'T'HH'%3A'mm'%3A'ss'Z'");
+                            orcasiteTimestampUtc.ToString("yyyy-MM-dd'T'HH'%3A'mm'%3A'ss'Z'", CultureInfo.InvariantCulture);
 
                     string abbreviation =
                         pacificZone.IsDaylightSavingTime(timestampPacific) ? "PDT" : "PST";
 
                     string pacificString =
-                        timestampPacific.ToString("yyyy_MM_dd_HH_mm_ss") + "_" + abbreviation;
+                        timestampPacific.ToString("yyyy_MM_dd_HH_mm_ss", CultureInfo.InvariantCulture) + "_" + abbreviation;
 
                     var record = new SampleRecord
                     {
