@@ -31,11 +31,17 @@ namespace DatasetManager
         private void ProposeSamplesFromList(List<SampleRecord> newTrainingSamples)
         {
             newTrainingSamples.RemoveAll(sample =>
-                            Repository.FindOverlapsIn(
-                                Repository.TrainingSamples,
-                                samplesSeconds: 3,
-                                sample,
-                                sampleSeconds: 3).Any());
+                Repository.FindOverlapsIn(
+                    Repository.TestingSamples,
+                    samplesSeconds: 60,
+                    sample,
+                    sampleSeconds: 3).Any());
+            newTrainingSamples.RemoveAll(sample =>
+                Repository.FindOverlapsIn(
+                    Repository.TrainingSamples,
+                    samplesSeconds: 3,
+                    sample,
+                    sampleSeconds: 3).Any());
             newTrainingSamples.RemoveAll(sample =>
                 Repository.FindOverlapsIn(
                     Repository.ProposedTrainingSamples,

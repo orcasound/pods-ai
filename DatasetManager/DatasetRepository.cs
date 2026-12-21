@@ -207,14 +207,25 @@ namespace DatasetManager
         /// <param name="path">The path to the CSV file.</param>
         private void SaveSamples(IEnumerable<SampleRecord> samples, string path)
         {
-            using var csv = CsvWriter.ToFile(
-                path,
-                new CsvWriterOptions
+            // Write to a temporary file, then replace the canonical manifest only after the write succeeds.
+            string temporaryPath = Path.Combine(Path.GetDirectoryName(path)!, $".manifest-{Guid.NewGuid():N}.tmp");
+            try
+            {
+                using (var csv = CsvWriter.ToFile(temporaryPath,
+                        new CsvWriterOptions
+                        {
+                            FormatProvider = CultureInfo.InvariantCulture,
+                        },
+                        FileOptions.None))
                 {
-                    FormatProvider = CultureInfo.InvariantCulture,
-                },
-                FileOptions.None);
-            csv.WriteRecords(samples);
+                    csv.WriteRecords(samples);
+                }
+                File.Move(temporaryPath, path, overwrite: true);
+            }
+            finally
+            {
+                File.Delete(temporaryPath);
+            }
         }
 
         /// <summary>
