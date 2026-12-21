@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 using CsvHelper;
+using Newtonsoft.Json.Linq;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
@@ -69,6 +70,120 @@ namespace DatasetManager
         }
 
         /// <summary>
+        /// Loads 60-second testing sample records from JSON objects.
+        /// </summary>
+        /// <remarks>Converts UTC timestamps to Pacific time when valid and falls back to the original
+        /// timestamp value when conversion fails.</remarks>
+        /// <param name="samples">The JSON objects that contain sample data.</param>
+        /// <returns>A list of sample records created from the JSON objects.</returns>
+        public static List<SampleRecord> LoadTestingSamplesFromJson(List<JObject> samples)
+        {
+            var records = new List<SampleRecord>();
+            TimeZoneInfo pacificZone = TimeZoneInfo.FindSystemTimeZoneById("Pacific Standard Time");
+
+            foreach (var sample in samples)
+            {
+                DateTime timestampUtc = sample.Value<DateTime>("timestamp").ToUniversalTime();
+
+                // Orcasound URL starts 2 seconds before the prediction.
+                DateTimeOffset timestampOrcasiteUtc = timestampUtc.AddSeconds(-2);
+
+                DateTimeOffset timestampPacific = TimeZoneInfo.ConvertTime(new DateTimeOffset(timestampUtc), pacificZone);
+                string orcasiteUtcString = timestampOrcasiteUtc.ToString("yyyy-MM-dd'T'HH'%3A'mm'%3A'ss'Z'", CultureInfo.InvariantCulture);
+                string abbreviation = pacificZone.IsDaylightSavingTime(timestampPacific) ? "PDT" : "PST";
+                string pacificString = timestampPacific.ToString("yyyy_MM_dd_HH_mm_ss", CultureInfo.InvariantCulture) + "_" + abbreviation;
+                string nodeName = sample.SelectToken("location.id")?.Value<string>() ?? "";
+                string nodeSlug = nodeName.Replace("rpi_", "").Replace("_", "-").ToLower();
+                string moderatedTags = sample.Value<string>("tags") ?? "";
+                string category = moderatedTags.Split(";").FirstOrDefault() ?? "";
+
+                var record = new SampleRecord
+                {
+                    Category = category,
+                    NodeName = nodeName,
+                    StartTimestamp = pacificString,
+                    URI = $"https://live.orcasound.net/bouts/new/{nodeSlug}?time={orcasiteUtcString}",
+                    Description = sample.Value<string>("comments") ?? "",
+                    Source = "fp_machine",
+                    Confidence = 100,
+                    ModeratedTags = moderatedTags,
+                };
+                records.Add(record);
+            }
+            return records;
+        }
+
+        /// <summary>
+        /// Loads 3-second training sample records from JSON objects.
+        /// </summary>
+        /// <remarks>Converts UTC timestamps to Pacific time when valid and falls back to the original
+        /// timestamp value when conversion fails.</remarks>
+        /// <param name="samples">The JSON objects that contain sample data.</param>
+        /// <returns>A list of sample records created from the JSON objects.</returns>
+        public static List<SampleRecord> LoadTrainingSamplesFromJson(List<JObject> samples)
+        {
+            var records = new List<SampleRecord>();
+            TimeZoneInfo pacificZone = TimeZoneInfo.FindSystemTimeZoneById("Pacific Standard Time");
+
+            foreach (var sample in samples)
+            {
+                DateTime startTimestampUtc = sample.Value<DateTime>("timestamp").ToUniversalTime();
+                string nodeName = sample.SelectToken("location.id")?.Value<string>() ?? "";
+                string nodeSlug = nodeName.Replace("rpi_", "").Replace("_", "-").ToLower();
+                string moderatedTags = sample.Value<string>("tags") ?? "";
+                string category = moderatedTags.Split(";").FirstOrDefault() ?? "";
+
+                var predictions = sample["predictions"] as JArray;
+                if (predictions == null)
+                {
+                    continue;
+                }
+
+                foreach (var prediction in predictions)
+                {
+                    // Offset from the beginning of the audio sample.
+                    double startTime = prediction.Value<double>("startTime");
+                    double confidence = prediction.Value<double>("confidence");
+
+                    // Calculate the timestamp for this prediction.
+                    DateTime predictionTimestampUtc = startTimestampUtc.AddSeconds(startTime);
+
+                    // Orcasound URL starts 2 seconds before the prediction.
+                    DateTime orcasiteTimestampUtc = predictionTimestampUtc.AddSeconds(-2);
+
+                    DateTimeOffset timestampPacific =
+                        TimeZoneInfo.ConvertTime(
+                            new DateTimeOffset(predictionTimestampUtc),
+                            pacificZone);
+
+                    string orcasiteUtcString =
+                            orcasiteTimestampUtc.ToString("yyyy-MM-dd'T'HH'%3A'mm'%3A'ss'Z'", CultureInfo.InvariantCulture);
+
+                    string abbreviation =
+                        pacificZone.IsDaylightSavingTime(timestampPacific) ? "PDT" : "PST";
+
+                    string pacificString =
+                        timestampPacific.ToString("yyyy_MM_dd_HH_mm_ss", CultureInfo.InvariantCulture) + "_" + abbreviation;
+
+                    var record = new SampleRecord
+                    {
+                        Category = category,
+                        NodeName = nodeName,
+                        StartTimestamp = pacificString,
+                        URI = $"https://live.orcasound.net/bouts/new/{nodeSlug}?time={orcasiteUtcString}",
+                        Description = sample.Value<string>("comments") ?? "",
+                        Source = "fp_machine",
+                        Confidence = (decimal)(confidence * 100),
+                        ModeratedTags = moderatedTags,
+                    };
+
+                    records.Add(record);
+                }
+            }
+            return records;
+        }
+
+        /// <summary>
         /// Loads sample records from a CSV file at the specified path.
         /// </summary>
         /// <param name="path">The path to the CSV file.</param>
@@ -92,14 +207,25 @@ namespace DatasetManager
         /// <param name="path">The path to the CSV file.</param>
         private void SaveSamples(IEnumerable<SampleRecord> samples, string path)
         {
-            using var csv = CsvWriter.ToFile(
-                path,
-                new CsvWriterOptions
+            // Write to a temporary file, then replace the canonical manifest only after the write succeeds.
+            string temporaryPath = Path.Combine(Path.GetDirectoryName(path)!, $".manifest-{Guid.NewGuid():N}.tmp");
+            try
+            {
+                using (var csv = CsvWriter.ToFile(temporaryPath,
+                        new CsvWriterOptions
+                        {
+                            FormatProvider = CultureInfo.InvariantCulture,
+                        },
+                        FileOptions.None))
                 {
-                    FormatProvider = CultureInfo.InvariantCulture,
-                },
-                FileOptions.None);
-            csv.WriteRecords(samples);
+                    csv.WriteRecords(samples);
+                }
+                File.Move(temporaryPath, path, overwrite: true);
+            }
+            finally
+            {
+                File.Delete(temporaryPath);
+            }
         }
 
         /// <summary>
@@ -271,6 +397,16 @@ namespace DatasetManager
         }
 
         /// <summary>
+        /// Recomputes the Stats collection from the current samples and WAV files,
+        /// then reapplies the model comparison results.
+        /// </summary>
+        private void RefreshStats()
+        {
+            PopulateStats(TrainingSamples, TestingSamples, _trainingWavs, _testingWavs);
+            ReadModelComparison();
+        }
+
+        /// <summary>
         /// Loads the dataset repository from the specified root path,
         /// reading training and testing samples from CSV files and
         /// populating the corresponding collections. If the CSV files
@@ -337,9 +473,7 @@ namespace DatasetManager
                 ? Directory.GetFiles(testingWavPath, "*.wav", SearchOption.AllDirectories).ToList()
                 : new List<string>();
 
-            repository.PopulateStats(repository.TrainingSamples, repository.TestingSamples, repository._trainingWavs, repository._testingWavs);
-
-            repository.ReadModelComparison();
+            repository.RefreshStats();
 
             return repository;
         }
@@ -485,6 +619,10 @@ namespace DatasetManager
                 _unsavedTestingAcceptances.Add(testingSample);
             }
             SaveReviewState();
+
+            // Refresh stats so UI shows updated counts after accepting a sample.
+            RefreshStats();
+            Save();
         }
 
         /// <summary>
@@ -496,6 +634,20 @@ namespace DatasetManager
             RejectedTestingSamples.Add(testingSample);
             ProposedTestingSamples.Remove(testingSample);
             SaveReviewState();
+        }
+
+        /// <summary>
+        /// Removes a training sample from the training set and records it as rejected.
+        /// </summary>
+        /// <remarks>Updates the review state, statistics, and saved dataset.</remarks>
+        /// <param name="trainingSample">The training sample to reject and remove.</param>
+        public void RemoveTrainingSample(SampleRecord trainingSample)
+        {
+            RejectedTrainingSamples.Add(trainingSample);
+            TrainingSamples.Remove(trainingSample);
+            SaveReviewState();
+            RefreshStats();
+            Save();
         }
 
         /// <summary>
@@ -633,10 +785,19 @@ namespace DatasetManager
             {
                 _unsavedTrainingAcceptances.Add(trainingSample);
             }
+
+            // Now remove from ProposedTrainingSamples any others that overlap with the added sample.
+            List<SampleRecord> proposedOverlaps = FindOverlapsIn(ProposedTrainingSamples, 3, trainingSample, 3);
+            foreach (var overlap in proposedOverlaps)
+            {
+                ProposedTrainingSamples.Remove(overlap);
+            }
+
             SaveReviewState();
 
             // Refresh stats so UI shows updated counts after accepting a sample
-            PopulateStats(TrainingSamples, TestingSamples, _trainingWavs, _testingWavs);
+            RefreshStats();
+            Save();
         }
 
         /// <summary>
