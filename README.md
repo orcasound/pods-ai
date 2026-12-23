@@ -255,6 +255,8 @@ Active scripts in `evaluation` include:
 
 The active scripts in `tools` include:
 
+- **benchmark_podsai_onnx.py**: Times PyTorch and ONNX Runtime CPU inference on the same spectrogram windows
+  and prints the mean, median, and standard deviation side by side.
 - [**concatenate_wavs.py**](docs/concatenate-wavs.md): Concatenates WAV files in a directory into a single output file,
   adding a short beep between clips to make quick listen-through review easier.
 - **download_wavs.py**: Uses `output/csv/training_3s_samples.csv`, `output/csv/testing_60s_samples.csv`, and `output/csv/dclde_60s_samples.csv` to download wav files. It keeps `output/wav/humpback/signals-humpback_*.wav` segments from the `signals-humpback` submodule (those rows are not in the CSVs).

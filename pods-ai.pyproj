@@ -52,6 +52,7 @@
     <Compile Include="models\podsai\training\process_humpback_wavs.py" />
     <Compile Include="models\podsai\training\process_testing_set_mispredictions.py" />
     <Compile Include="models\podsai\training\train_podsai_model.py" />
+    <Compile Include="tools\benchmark_podsai_onnx.py" />
     <Compile Include="tools\build-readme.py" />
     <Compile Include="tools\concatenate_wavs.py" />
     <Compile Include="tools\download_wavs.py" />
