@@ -14,6 +14,7 @@ namespace DatasetManager
         public event EventHandler<SampleRecord>? InferenceRequested;
         public event EventHandler<SampleRecord>? AcceptRequested;
         public event EventHandler<SampleRecord>? RejectRequested;
+        public event EventHandler<SampleRecord>? RemoveRequested;
 
         public static readonly DependencyProperty InferenceEnabledProperty =
             DependencyProperty.Register(
@@ -74,6 +75,15 @@ namespace DatasetManager
             }
         }
 
+        private void RemoveButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button button &&
+                button.DataContext is SampleRecord sample)
+            {
+                RemoveRequested?.Invoke(this, sample);
+            }
+        }
+
         public static readonly DependencyProperty ShowReviewButtonsProperty =
             DependencyProperty.Register(
                 nameof(ShowReviewButtons),
@@ -81,9 +91,23 @@ namespace DatasetManager
                 typeof(SamplesGridControl),
                 new PropertyMetadata(false, OnShowReviewButtonsChanged));
 
+        public static readonly DependencyProperty ShowRemoveButtonProperty =
+            DependencyProperty.Register(
+                nameof(ShowRemoveButton),
+                typeof(bool),
+                typeof(SamplesGridControl),
+                new PropertyMetadata(false, OnShowRemoveButtonChanged));
+
         private static void OnShowReviewButtonsChanged(
-        DependencyObject d,
-        DependencyPropertyChangedEventArgs e)
+            DependencyObject d,
+            DependencyPropertyChangedEventArgs e)
+        {
+            ((SamplesGridControl)d).UpdateColumnVisibility();
+        }
+
+        private static void OnShowRemoveButtonChanged(
+            DependencyObject d,
+            DependencyPropertyChangedEventArgs e)
         {
             ((SamplesGridControl)d).UpdateColumnVisibility();
         }
@@ -94,6 +118,12 @@ namespace DatasetManager
             set => SetValue(ShowReviewButtonsProperty, value);
         }
 
+        public bool ShowRemoveButton
+        {
+            get => (bool)GetValue(ShowRemoveButtonProperty);
+            set => SetValue(ShowRemoveButtonProperty, value);
+        }
+
         private void UpdateColumnVisibility()
         {
             if (SamplesDataGrid.Columns.Count < 2)
@@ -101,10 +131,14 @@ namespace DatasetManager
                 return;
             }
 
-            var visibility = ShowReviewButtons ? Visibility.Visible : Visibility.Collapsed;
+            var visibility = ShowRemoveButton ? Visibility.Visible : Visibility.Collapsed;
 
-            SamplesDataGrid.Columns[^1].Visibility = visibility; // Reject
-            SamplesDataGrid.Columns[^2].Visibility = visibility; // Accept
+            SamplesDataGrid.Columns[^1].Visibility = visibility; // Remove
+
+            visibility = ShowReviewButtons ? Visibility.Visible : Visibility.Collapsed;
+
+            SamplesDataGrid.Columns[^2].Visibility = visibility; // Reject
+            SamplesDataGrid.Columns[^3].Visibility = visibility; // Accept
         }
 
         public SamplesGridControl()

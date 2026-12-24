@@ -45,9 +45,9 @@ Because the tool names (like `get_recent_detections`) and their instructions are
 3. **Test it (The "Inspector")**:
    Run this to see a web page with all the tools:
    ```bash
-   export PYTHONPATH=src
+   export PYTHONPATH=tools
    export DANGEROUSLY_OMIT_AUTH=true
-   npx -y @modelcontextprotocol/inspector .venv/bin/python src/mcp_server.py
+   npx -y @modelcontextprotocol/inspector .venv/bin/python tools/mcp_server.py
    ```
 
    Open [http://localhost:6274](http://localhost:6274) and click **Connect**.
@@ -76,9 +76,9 @@ Because the tool names (like `get_recent_detections`) and their instructions are
 3. **Test it (The "Inspector")**:
    Run this to see a web page with all the tools:
    ```powershell
-   $env:PYTHONPATH="src"
+   $env:PYTHONPATH="tools"
    $env:DANGEROUSLY_OMIT_AUTH="true"
-   npx -y @modelcontextprotocol/inspector .venv\Scripts\python.exe src\mcp_server.py
+   npx -y @modelcontextprotocol/inspector .venv\Scripts\python.exe tools\mcp_server.py
    ```
 
    Open [http://localhost:6274](http://localhost:6274) and click **Connect**.
@@ -122,9 +122,9 @@ To use these tools inside Claude, add this to your `claude_desktop_config.json`:
   "mcpServers": {
     "orcasound": {
       "command": "/absolute/path/to/pods-ai/.venv/bin/python",
-      "args": ["/absolute/path/to/pods-ai/src/mcp_server.py"],
+      "args": ["/absolute/path/to/pods-ai/tools/mcp_server.py"],
       "env": {
-        "PYTHONPATH": "/absolute/path/to/pods-ai/src"
+        "PYTHONPATH": "/absolute/path/to/pods-ai/tools"
       }
     }
   }
@@ -152,7 +152,7 @@ Alternatively, if your Visual Studio version supports MCP configuration files, c
 ### Troubleshooting
 
 - **Connection Issues**: Check that `requirements-mcp.txt` dependencies are installed.
-- **Path Problems**: Ensure `PYTHONPATH` includes the `src` directory.
+- **Path Problems**: Ensure `PYTHONPATH` includes the `tools` directory.
 - **Server Not Responding**: Verify the virtual environment is activated and Python version is 3.11+.
 - **Logs**: Check Visual Studio's Output window for MCP server logs.
 

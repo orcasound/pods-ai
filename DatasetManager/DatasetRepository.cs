@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 using CsvHelper;
+using Newtonsoft.Json.Linq;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
@@ -34,6 +35,8 @@ namespace DatasetManager
         public ObservableCollection<SampleRecord> ProposedTestingSamples = new();
         public ObservableCollection<SampleRecord> RejectedTrainingSamples = new();
         public ObservableCollection<SampleRecord> RejectedTestingSamples = new();
+        private readonly List<SampleRecord> _unsavedTrainingAcceptances = new();
+        private readonly List<SampleRecord> _unsavedTestingAcceptances = new();
         private List<string> _trainingWavs = new();
         private List<string> _testingWavs = new();
         public ObservableCollection<StatsRow> Stats { get; } = new ObservableCollection<StatsRow>();
@@ -67,6 +70,120 @@ namespace DatasetManager
         }
 
         /// <summary>
+        /// Loads 60-second testing sample records from JSON objects.
+        /// </summary>
+        /// <remarks>Converts UTC timestamps to Pacific time when valid and falls back to the original
+        /// timestamp value when conversion fails.</remarks>
+        /// <param name="samples">The JSON objects that contain sample data.</param>
+        /// <returns>A list of sample records created from the JSON objects.</returns>
+        public static List<SampleRecord> LoadTestingSamplesFromJson(List<JObject> samples)
+        {
+            var records = new List<SampleRecord>();
+            TimeZoneInfo pacificZone = TimeZoneInfo.FindSystemTimeZoneById("Pacific Standard Time");
+
+            foreach (var sample in samples)
+            {
+                DateTime timestampUtc = sample.Value<DateTime>("timestamp").ToUniversalTime();
+
+                // Orcasound URL starts 2 seconds before the prediction.
+                DateTimeOffset timestampOrcasiteUtc = timestampUtc.AddSeconds(-2);
+
+                DateTimeOffset timestampPacific = TimeZoneInfo.ConvertTime(new DateTimeOffset(timestampUtc), pacificZone);
+                string orcasiteUtcString = timestampOrcasiteUtc.ToString("yyyy-MM-dd'T'HH'%3A'mm'%3A'ss'Z'", CultureInfo.InvariantCulture);
+                string abbreviation = pacificZone.IsDaylightSavingTime(timestampPacific) ? "PDT" : "PST";
+                string pacificString = timestampPacific.ToString("yyyy_MM_dd_HH_mm_ss", CultureInfo.InvariantCulture) + "_" + abbreviation;
+                string nodeName = sample.SelectToken("location.id")?.Value<string>() ?? "";
+                string nodeSlug = nodeName.Replace("rpi_", "").Replace("_", "-").ToLower();
+                string moderatedTags = sample.Value<string>("tags") ?? "";
+                string category = moderatedTags.Split(";").FirstOrDefault() ?? "";
+
+                var record = new SampleRecord
+                {
+                    Category = category,
+                    NodeName = nodeName,
+                    StartTimestamp = pacificString,
+                    URI = $"https://live.orcasound.net/bouts/new/{nodeSlug}?time={orcasiteUtcString}",
+                    Description = sample.Value<string>("comments") ?? "",
+                    Source = "fp_machine",
+                    Confidence = 100,
+                    ModeratedTags = moderatedTags,
+                };
+                records.Add(record);
+            }
+            return records;
+        }
+
+        /// <summary>
+        /// Loads 3-second training sample records from JSON objects.
+        /// </summary>
+        /// <remarks>Converts UTC timestamps to Pacific time when valid and falls back to the original
+        /// timestamp value when conversion fails.</remarks>
+        /// <param name="samples">The JSON objects that contain sample data.</param>
+        /// <returns>A list of sample records created from the JSON objects.</returns>
+        public static List<SampleRecord> LoadTrainingSamplesFromJson(List<JObject> samples)
+        {
+            var records = new List<SampleRecord>();
+            TimeZoneInfo pacificZone = TimeZoneInfo.FindSystemTimeZoneById("Pacific Standard Time");
+
+            foreach (var sample in samples)
+            {
+                DateTime startTimestampUtc = sample.Value<DateTime>("timestamp").ToUniversalTime();
+                string nodeName = sample.SelectToken("location.id")?.Value<string>() ?? "";
+                string nodeSlug = nodeName.Replace("rpi_", "").Replace("_", "-").ToLower();
+                string moderatedTags = sample.Value<string>("tags") ?? "";
+                string category = moderatedTags.Split(";").FirstOrDefault() ?? "";
+
+                var predictions = sample["predictions"] as JArray;
+                if (predictions == null)
+                {
+                    continue;
+                }
+
+                foreach (var prediction in predictions)
+                {
+                    // Offset from the beginning of the audio sample.
+                    double startTime = prediction.Value<double>("startTime");
+                    double confidence = prediction.Value<double>("confidence");
+
+                    // Calculate the timestamp for this prediction.
+                    DateTime predictionTimestampUtc = startTimestampUtc.AddSeconds(startTime);
+
+                    // Orcasound URL starts 2 seconds before the prediction.
+                    DateTime orcasiteTimestampUtc = predictionTimestampUtc.AddSeconds(-2);
+
+                    DateTimeOffset timestampPacific =
+                        TimeZoneInfo.ConvertTime(
+                            new DateTimeOffset(predictionTimestampUtc),
+                            pacificZone);
+
+                    string orcasiteUtcString =
+                            orcasiteTimestampUtc.ToString("yyyy-MM-dd'T'HH'%3A'mm'%3A'ss'Z'", CultureInfo.InvariantCulture);
+
+                    string abbreviation =
+                        pacificZone.IsDaylightSavingTime(timestampPacific) ? "PDT" : "PST";
+
+                    string pacificString =
+                        timestampPacific.ToString("yyyy_MM_dd_HH_mm_ss", CultureInfo.InvariantCulture) + "_" + abbreviation;
+
+                    var record = new SampleRecord
+                    {
+                        Category = category,
+                        NodeName = nodeName,
+                        StartTimestamp = pacificString,
+                        URI = $"https://live.orcasound.net/bouts/new/{nodeSlug}?time={orcasiteUtcString}",
+                        Description = sample.Value<string>("comments") ?? "",
+                        Source = "fp_machine",
+                        Confidence = (decimal)(confidence * 100),
+                        ModeratedTags = moderatedTags,
+                    };
+
+                    records.Add(record);
+                }
+            }
+            return records;
+        }
+
+        /// <summary>
         /// Loads sample records from a CSV file at the specified path.
         /// </summary>
         /// <param name="path">The path to the CSV file.</param>
@@ -90,14 +207,25 @@ namespace DatasetManager
         /// <param name="path">The path to the CSV file.</param>
         private void SaveSamples(IEnumerable<SampleRecord> samples, string path)
         {
-            using var csv = CsvWriter.ToFile(
-                path,
-                new CsvWriterOptions
+            // Write to a temporary file, then replace the canonical manifest only after the write succeeds.
+            string temporaryPath = Path.Combine(Path.GetDirectoryName(path)!, $".manifest-{Guid.NewGuid():N}.tmp");
+            try
+            {
+                using (var csv = CsvWriter.ToFile(temporaryPath,
+                        new CsvWriterOptions
+                        {
+                            FormatProvider = CultureInfo.InvariantCulture,
+                        },
+                        FileOptions.None))
                 {
-                    FormatProvider = CultureInfo.InvariantCulture,
-                },
-                FileOptions.None);
-            csv.WriteRecords(samples);
+                    csv.WriteRecords(samples);
+                }
+                File.Move(temporaryPath, path, overwrite: true);
+            }
+            finally
+            {
+                File.Delete(temporaryPath);
+            }
         }
 
         /// <summary>
@@ -269,6 +397,16 @@ namespace DatasetManager
         }
 
         /// <summary>
+        /// Recomputes the Stats collection from the current samples and WAV files,
+        /// then reapplies the model comparison results.
+        /// </summary>
+        private void RefreshStats()
+        {
+            PopulateStats(TrainingSamples, TestingSamples, _trainingWavs, _testingWavs);
+            ReadModelComparison();
+        }
+
+        /// <summary>
         /// Loads the dataset repository from the specified root path,
         /// reading training and testing samples from CSV files and
         /// populating the corresponding collections. If the CSV files
@@ -305,6 +443,27 @@ namespace DatasetManager
                 Environment.Exit(1);
             }
 
+            string csvPath = Path.Combine(rootPath, "output", "csv");
+            repository.RejectedTrainingSamples = new ObservableCollection<SampleRecord>(
+                LoadReviewSamples(Path.Combine(csvPath, "rejected_training_samples.csv")));
+            repository.RejectedTestingSamples = new ObservableCollection<SampleRecord>(
+                LoadReviewSamples(Path.Combine(csvPath, "rejected_testing_samples.csv")));
+            repository.ProposedTrainingSamples = LoadPendingSamples(
+                LoadReviewSamples(Path.Combine(csvPath, "pending_training_samples.csv")),
+                repository.TrainingSamples, repository.RejectedTrainingSamples);
+            repository.ProposedTestingSamples = LoadPendingSamples(
+                LoadReviewSamples(Path.Combine(csvPath, "pending_testing_samples.csv")),
+                repository.TestingSamples, repository.RejectedTestingSamples);
+
+            int conflictingTestingCount = repository.ProposedTestingSamples.Count(sample =>
+                repository.FindOverlapsIn(repository.TrainingSamples, 3, sample, 60).Any());
+            if (conflictingTestingCount > 0)
+            {
+                MessageBox.Show(
+                    $"{conflictingTestingCount} pending testing sample(s) overlap training samples. They remain in the review queue but cannot be accepted while the overlap exists.",
+                    "Overlap Detected", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+
             repository._trainingWavs = Directory.Exists(Path.Combine(rootPath, "output", "wav"))
                 ? Directory.GetFiles(Path.Combine(rootPath, "output", "wav"), "*.wav", SearchOption.AllDirectories).ToList()
                 : new List<string>();
@@ -314,11 +473,56 @@ namespace DatasetManager
                 ? Directory.GetFiles(testingWavPath, "*.wav", SearchOption.AllDirectories).ToList()
                 : new List<string>();
 
-            repository.PopulateStats(repository.TrainingSamples, repository.TestingSamples, repository._trainingWavs, repository._testingWavs);
-
-            repository.ReadModelComparison();
+            repository.RefreshStats();
 
             return repository;
+        }
+
+        /// <summary>
+        /// Loads review samples from the specified file.
+        /// </summary>
+        /// <remarks>Prompts the user to retry when the file cannot be read; otherwise exits while
+        /// preserving existing review files.</remarks>
+        /// <param name="path">The path to the review state file.</param>
+        /// <returns>The loaded review samples, or an empty list when the file does not exist.</returns>
+        private static List<SampleRecord> LoadReviewSamples(string path)
+        {
+            while (true)
+            {
+                try
+                {
+                    return LoadSamples(path);
+                }
+                catch (FileNotFoundException)
+                {
+                    return new List<SampleRecord>();
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or CsvFormatException)
+                {
+                    var result = MessageBox.Show(
+                        $"Could not load review state from {path}. No review state has been changed. Fix the problem and retry loading this file? Select No to exit and preserve the existing files.\n\nError: {ex.Message}",
+                        "Error", MessageBoxButton.YesNo, MessageBoxImage.Error);
+                    if (result != MessageBoxResult.Yes)
+                    {
+                        Environment.Exit(1);
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Restores pending samples that are neither saved nor rejected.
+        /// </summary>
+        /// <remarks>Records are identified by category, node name, and URI.</remarks>
+        private static ObservableCollection<SampleRecord> LoadPendingSamples(
+            IEnumerable<SampleRecord> pendingSamples, IEnumerable<SampleRecord> savedSamples,
+            IEnumerable<SampleRecord> rejectedSamples)
+        {
+            // A partial save may leave saved or rejected records in a pending file.
+            var excludedKeys = savedSamples.Concat(rejectedSamples)
+                .Select(sample => (sample.Category, sample.NodeName, sample.URI)).ToHashSet();
+            return new ObservableCollection<SampleRecord>(
+                pendingSamples.Where(sample => !excludedKeys.Contains((sample.Category, sample.NodeName, sample.URI))));
         }
 
         /// <summary>
@@ -354,6 +558,10 @@ namespace DatasetManager
                     MessageBoxImage.Error);
                 Environment.Exit(1);
             }
+
+            _unsavedTrainingAcceptances.Clear();
+            _unsavedTestingAcceptances.Clear();
+            SaveReviewState();
         }
 
         /// <summary>
@@ -366,6 +574,7 @@ namespace DatasetManager
             {
                 ProposedTrainingSamples.Add(sample);
             }
+            SaveReviewState();
         }
 
         /// <summary>
@@ -378,6 +587,7 @@ namespace DatasetManager
             {
                 ProposedTestingSamples.Add(sample);
             }
+            SaveReviewState();
         }
 
         /// <summary>
@@ -386,13 +596,33 @@ namespace DatasetManager
         /// <param name="testingSample">The testing sample to accept.</param>
         public void AcceptTestingSample(SampleRecord testingSample)
         {
+            var overlaps = FindOverlapsIn(
+                TrainingSamples,
+                samplesSeconds: 3,
+                sample: testingSample,
+                sampleSeconds: 60);
+            if (overlaps.Any())
+            {
+                string overlapInfo = string.Join(Environment.NewLine, overlaps.Select(o => $"Node: {o.NodeName}, Start: {o.StartTimestampUtc}, Category: {o.Category}"));
+                MessageBox.Show($"Cannot accept testing sample because it overlaps with the following training samples:\n{overlapInfo}", "Overlap Detected", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
             int index = 0;
             while (index < TestingSamples.Count && CompareSamples(TestingSamples[index], testingSample) < 0)
             {
                 index++;
             }
             TestingSamples.Insert(index, testingSample);
-            ProposedTestingSamples.Remove(testingSample);
+            if (ProposedTestingSamples.Remove(testingSample))
+            {
+                _unsavedTestingAcceptances.Add(testingSample);
+            }
+            SaveReviewState();
+
+            // Refresh stats so UI shows updated counts after accepting a sample.
+            RefreshStats();
+            Save();
         }
 
         /// <summary>
@@ -403,6 +633,76 @@ namespace DatasetManager
         {
             RejectedTestingSamples.Add(testingSample);
             ProposedTestingSamples.Remove(testingSample);
+            SaveReviewState();
+        }
+
+        /// <summary>
+        /// Removes a training sample from the training set and records it as rejected.
+        /// </summary>
+        /// <remarks>Updates the review state, statistics, and saved dataset.</remarks>
+        /// <param name="trainingSample">The training sample to reject and remove.</param>
+        public void RemoveTrainingSample(SampleRecord trainingSample)
+        {
+            RejectedTrainingSamples.Add(trainingSample);
+            TrainingSamples.Remove(trainingSample);
+            SaveReviewState();
+            RefreshStats();
+            Save();
+        }
+
+        /// <summary>
+        /// Saves the proposed, accepted, and rejected training and testing sample review state.
+        /// </summary>
+        /// <remarks>Accepted samples remain pending until their manifests have been saved.
+        /// On an I/O failure, changes remain in memory so the user can retry.</remarks>
+        private void SaveReviewState()
+        {
+            string csvPath = Path.Combine(GetRootPath(), "output", "csv");
+
+            while (true)
+            {
+                try
+                {
+                    SaveReviewSamples(RejectedTrainingSamples, Path.Combine(csvPath, "rejected_training_samples.csv"));
+                    SaveReviewSamples(RejectedTestingSamples, Path.Combine(csvPath, "rejected_testing_samples.csv"));
+                    SaveReviewSamples(ProposedTrainingSamples.Concat(_unsavedTrainingAcceptances), Path.Combine(csvPath, "pending_training_samples.csv"));
+                    SaveReviewSamples(ProposedTestingSamples.Concat(_unsavedTestingAcceptances), Path.Combine(csvPath, "pending_testing_samples.csv"));
+                    return;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+                {
+                    var result = MessageBox.Show(
+                        $"Could not save review state. Changes remain in memory, but review files may be only partially updated. Retry now?\n\nIf you choose No, retry by making another review change or using Save before closing the app.\n\nError: {ex.Message}",
+                        "Error",
+                        MessageBoxButton.YesNo,
+                        MessageBoxImage.Error);
+                    if (result != MessageBoxResult.Yes)
+                    {
+                        return;
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Saves sample records atomically to the specified review dataset path.
+        /// </summary>
+        /// <remarks>Writes to a temporary file and replaces the destination only after the save
+        /// succeeds.</remarks>
+        /// <param name="samples">The sample records to save.</param>
+        /// <param name="path">The destination path for the review dataset.</param>
+        private void SaveReviewSamples(IEnumerable<SampleRecord> samples, string path)
+        {
+            string temporaryPath = Path.Combine(Path.GetDirectoryName(path)!, $".dataset-review-{Guid.NewGuid():N}.tmp");
+            try
+            {
+                SaveSamples(samples, temporaryPath);
+                File.Move(temporaryPath, path, overwrite: true);
+            }
+            finally
+            {
+                File.Delete(temporaryPath);
+            }
         }
 
         /// <summary>
@@ -462,27 +762,42 @@ namespace DatasetManager
         /// <param name="trainingSample">The training sample to accept.</param>
         public void AcceptTrainingSample(SampleRecord trainingSample)
         {
+            // Verify there are no overlapping samples from testing samples.
+            var overlaps = FindOverlapsIn(
+                TestingSamples,
+                samplesSeconds: 60,
+                sample: trainingSample,
+                sampleSeconds: 3);
+            if (overlaps.Any())
+            {
+                string overlapInfo = string.Join(Environment.NewLine, overlaps.Select(o => $"Node: {o.NodeName}, Start: {o.StartTimestampUtc}, Category: {o.Category}"));
+                MessageBox.Show($"Cannot accept training sample because it overlaps with the following testing samples:\n{overlapInfo}", "Overlap Detected", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
             int index = 0;
             while (index < TrainingSamples.Count && CompareSamples(TrainingSamples[index], trainingSample) < 0)
             {
                 index++;
             }
             TrainingSamples.Insert(index, trainingSample);
-            ProposedTrainingSamples.Remove(trainingSample);
-
-            // Remove any overlapping samples from testing samples.
-            var overlaps = FindOverlapsIn(
-                TestingSamples,
-                samplesSeconds: 60,
-                sample: trainingSample,
-                sampleSeconds: 3);
-            foreach (var overlap in overlaps)
+            if (ProposedTrainingSamples.Remove(trainingSample))
             {
-                TestingSamples.Remove(overlap);
+                _unsavedTrainingAcceptances.Add(trainingSample);
             }
 
+            // Now remove from ProposedTrainingSamples any others that overlap with the added sample.
+            List<SampleRecord> proposedOverlaps = FindOverlapsIn(ProposedTrainingSamples, 3, trainingSample, 3);
+            foreach (var overlap in proposedOverlaps)
+            {
+                ProposedTrainingSamples.Remove(overlap);
+            }
+
+            SaveReviewState();
+
             // Refresh stats so UI shows updated counts after accepting a sample
-            PopulateStats(TrainingSamples, TestingSamples, _trainingWavs, _testingWavs);
+            RefreshStats();
+            Save();
         }
 
         /// <summary>
@@ -494,6 +809,7 @@ namespace DatasetManager
         {
             RejectedTrainingSamples.Add(trainingSample);
             ProposedTrainingSamples.Remove(trainingSample);
+            SaveReviewState();
         }
     }
 }

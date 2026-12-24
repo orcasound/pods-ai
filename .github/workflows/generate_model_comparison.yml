@@ -72,14 +72,14 @@ jobs:
           cat > /tmp/empty_training_3s_samples.csv <<'CSV'
           WAV,Category,Node,StartTimestamp,Duration,Location,Latitude,Longitude,Model,Site,Notes,Tags
           CSV
-          python src/download_wavs.py \
+          python tools/download_wavs.py \
             --training-csv-path /tmp/empty_training_3s_samples.csv \
             --testing-csv-path output/csv/testing_60s_samples.csv
 
       - name: Generate model comparison results
         run: |
           set -o pipefail
-          python src/compare_models.py --models ${{ matrix.model }} | tee model-comparison-${{ matrix.model }}.txt
+          python evaluation/compare_models.py --models ${{ matrix.model }} | tee model-comparison-${{ matrix.model }}.txt
 
       - name: Upload model comparison
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
@@ -96,7 +96,7 @@ jobs:
 
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
         with:
           egress-policy: block
           allowed-endpoints: >
@@ -138,7 +138,7 @@ jobs:
           merge-multiple: true
 
       - name: Generate README
-        run: python src/build-readme.py
+        run: python tools/build-readme.py
 
       - name: Commit and push model comparison updates
         env:

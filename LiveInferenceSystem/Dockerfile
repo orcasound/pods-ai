@@ -25,7 +25,7 @@ ENV UV_PYTHON=3.12
 RUN uv python install 3.12 && uv sync --no-dev
 
 # Bake HuggingFace model into image cache at build time
-COPY ./src/model_revisions.py ./model_revisions.py
+COPY ./models/podsai/model_revisions.py ./model_revisions.py
 ENV HF_HOME=/usr/src/hf_cache
 ENV TRANSFORMERS_CACHE=/usr/src/hf_cache
 
@@ -56,10 +56,12 @@ ENV PODSAI_RELEASE_VERSION=${PODSAI_RELEASE_VERSION}
 WORKDIR /usr/src/app
 
 # PODS-AI source code
-COPY ./src/ ./src/
+COPY ./models/ ./models/
+COPY ./lib/ ./lib/
+COPY ./tools/ ./tools/
 
 # HLS utilities required by LiveInferenceOrchestrator.py.
 COPY ./external/orca-hls-utils/src/orca_hls_utils/ ./external/orca-hls-utils/src/orca_hls_utils/
 
-ENTRYPOINT ["/usr/src/venv/bin/python3", "-u", "./src/LiveInferenceOrchestrator.py"]
+ENTRYPOINT ["/usr/src/venv/bin/python3", "-u", "./models/podsai/LiveInferenceOrchestrator.py"]
 CMD []

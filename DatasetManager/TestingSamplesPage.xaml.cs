@@ -1,6 +1,7 @@
 ﻿// Copyright (c) PODS-AI contributors
 // SPDX-License-Identifier: MIT
 
+using Newtonsoft.Json.Linq;
 using System.Windows;
 
 namespace DatasetManager
@@ -49,6 +50,12 @@ namespace DatasetManager
             return pastDaysAgoPacific.ToString("yyyy_MM_dd_HH_mm_ss") + "_PST";
         }
 
+        private void ProposeSamplesFromJson(List<JObject> results)
+        {
+            List<SampleRecord> newTestingSamples = DatasetRepository.LoadTestingSamplesFromJson(results);
+            ProposeSamplesFromList(newTestingSamples);
+        }
+
         /// <summary>
         /// Proposes new testing samples from the given result string and header.
         /// It extracts the CSV section, loads the samples, and removes any duplicates
@@ -60,10 +67,20 @@ namespace DatasetManager
         {
             string? testingCsvSection = DatasetRepository.ExtractCsvSection(result, header);
 
-            List <SampleRecord> newTestingSamples = (testingCsvSection != null)
+            List<SampleRecord> newTestingSamples = (testingCsvSection != null)
                    ? DatasetRepository.LoadSamplesFromText(testingCsvSection)
                    : new();
 
+            ProposeSamplesFromList(newTestingSamples);
+        }
+
+        /// <summary>
+        /// Filters testing sample candidates for overlaps with existing training, testing, proposed, and rejected
+        /// samples.
+        /// </summary>
+        /// <param name="newTestingSamples">The testing samples to filter and propose.</param>
+        private void ProposeSamplesFromList(List<SampleRecord> newTestingSamples)
+        {
             // Remove any testing samples that overlap any samples already in the training set to avoid duplicates.
             newTestingSamples.RemoveAll(sample =>
                 Repository.FindOverlapsIn(
@@ -72,7 +89,7 @@ namespace DatasetManager
                     sample,
                     sampleSeconds: 60).Any());
 
-            // Remove any samples that overlap any samples already the testing set to avoid duplicates.
+            // Remove any samples that overlap any samples already in the testing set to avoid duplicates.
             newTestingSamples.RemoveAll(sample =>
                 Repository.FindOverlapsIn(
                     Repository.TestingSamples,
@@ -100,26 +117,80 @@ namespace DatasetManager
         }
 
         /// <summary>
+        /// Gets the number of days represented by the selected time range.
+        /// </summary>
+        /// <returns>The selected range in days: 7, 14, 30, 90, or 365; otherwise 0.</returns>
+        private int GetDaysForSelectedTimeRange()
+        {
+            return OneWeekRadio.IsChecked == true ? 7 :
+                   TwoWeekRadio.IsChecked == true ? 14 :
+                   OneMonthRadio.IsChecked == true ? 30 :
+                   ThreeMonthRadio.IsChecked == true ? 90 :
+                   OneYearRadio.IsChecked == true ? 365 :
+                   0;
+        }
+
+        /// <summary>
+        /// Gets the number of days in the next smaller time range.
+        /// </summary>
+        /// <returns>The number of days for the selected time range: 0 for one week or no selection, 7 for two weeks, 14 for one
+        /// month, 30 for three months, or 90 for one year.</returns>
+        private int GetDaysForNextSmallerTimeRange()
+        {
+            return OneWeekRadio.IsChecked == true ? 0 :
+                   TwoWeekRadio.IsChecked == true ? 7 :
+                   OneMonthRadio.IsChecked == true ? 14 :
+                   ThreeMonthRadio.IsChecked == true ? 30 :
+                   OneYearRadio.IsChecked == true ? 90 :
+                   0;
+        }
+
+        /// <summary>
         /// Handles the click event for the "More False Positives" button.  If
         /// there are no proposed testing samples for the current category, it
-        /// runs a Python script to process false positives and proposes new
-        /// testing samples.  Finally, it navigates to the AddTestingSamplesPage.
+        /// queries the database and proposes new testing samples.  Finally,
+        /// it navigates to the AddTestingSamplesPage.
         /// </summary>
         /// <param name="sender">The source of the event.</param>
         /// <param name="e">The event data.</param>
         protected async void MoreFalsePositives_Click(object sender, RoutedEventArgs e)
         {
-            if (Repository.ProposedTestingSamples.Count(sample => sample.Category == Category) == 0)
+            // We might have already proposed some testing samples for this category
+            // for a smaller time range, so we only want to propose new samples if
+            // there are no proposed samples for this category that are older than
+            // the next smaller time range.
+            int mindays = GetDaysForNextSmallerTimeRange();
+            DateTime mindaysTimestamp = DateTimeOffset.UtcNow.AddDays(-mindays).UtcDateTime;
+
+            if (Repository.ProposedTestingSamples.Count(sample => sample.Category == Category && sample.StartTimestampUtc < mindaysTimestamp) == 0)
             {
-                int days = OneWeekRadio.IsChecked == true ? 7 :
-                           TwoWeekRadio.IsChecked == true ? 14 :
-                           30;
+                int days = GetDaysForSelectedTimeRange();
+                string timestamp = GetStartTimeUTCStringForPastDays(days);
 
-                string timestamp = GetStartTimePSTStringForPastDays(days);
+                // Query CosmosDB for false positives and propose new testing samples.
+                var query = new Microsoft.Azure.Cosmos.QueryDefinition(
+                    "SELECT TOP 500 * FROM c " +
+                    "WHERE c.tags = @category AND c.timestamp > @timestamp " +
+                    "AND c.reviewed = true AND c.SRKWFound = \"no\" " +
+                    "ORDER BY c.timestamp DESC")
+                    .WithParameter("@category", Category)
+                    .WithParameter("@timestamp", timestamp);
+                try
+                {
+                    if (App.CosmosDB == null)
+                    {
+                        LogViewer.AppendError(App.CosmosUnavailableReason);
+                        return;
+                    }
 
-                string result = await RunPythonAsync(@"src\process_false_positives.py", $"--set testing --start {timestamp} --end now --category {Category}");
-
-                ProposeSamplesFromText(result, $"Proposed rows for output/csv/testing_60s_samples.csv:");
+                    List<JObject> results = await App.CosmosDB.QueryAsync(query);
+                    ProposeSamplesFromJson(results);
+                }
+                catch (Exception ex)
+                {
+                    LogViewer.AppendError($"CosmosDB query failed: {ex.Message}");
+                    return;
+                }
             }
 
             NavigationService?.Navigate(new AddTestingSamplesPage(Repository, Category));
@@ -139,16 +210,21 @@ namespace DatasetManager
                 return;
             }
 
-            if (Repository.ProposedTestingSamples.Count(sample => sample.Category == "resident") == 0)
+            // We might have already proposed some testing samples for this category
+            // for a smaller time range, so we only want to propose new samples if
+            // there are no proposed samples for this category that are older than
+            // the next smaller time range.
+            int mindays = GetDaysForNextSmallerTimeRange();
+            DateTime mindaysTimestamp = DateTimeOffset.UtcNow.AddDays(-mindays).UtcDateTime;
+
+            if (Repository.ProposedTestingSamples.Count(sample => sample.Category == "resident" && sample.StartTimestampUtc < mindaysTimestamp) == 0)
             {
-                int days = OneWeekRadio.IsChecked == true ? 7 :
-                           TwoWeekRadio.IsChecked == true ? 14 :
-                           30;
+                int days = GetDaysForSelectedTimeRange();
 
                 string timestamp = GetStartTimePSTStringForPastDays(days);
                 string result = await RunPythonAsync(
-                    @"src\process_false_negatives.py",
-                    $"--set testing --start {timestamp} --end now");
+                    @"models\podsai\training\process_false_negatives.py",
+                    $"--set testing --start {timestamp} --end now --no-append");
 
                 ProposeSamplesFromText(
                     result,
@@ -156,55 +232,6 @@ namespace DatasetManager
             }
 
             NavigationService?.Navigate(new AddTestingSamplesPage(Repository, Category));
-        }
-
-        /// <summary>
-        /// Handles the click event for the "Find Mispredictions" button.
-        /// If there are no proposed training samples for the current
-        /// category, it runs a Python script to process mispredictions
-        /// and proposes new training samples. Finally, it navigates to
-        /// the AddTrainingSamplesPage.
-        /// </summary>
-        /// <param name="sender">The source of the event.</param>
-        /// <param name="e">The event data.</param>
-        protected async void FindMispredictions_Click(object sender, RoutedEventArgs e)
-        {
-            if (Repository.ProposedTrainingSamples.Count(sample => sample.Category == Category) == 0)
-            {
-                var result = await RunPythonAsync(@"src\process_testing_set_mispredictions.py", $"--category {Category}");
-
-                string? trainingCsvSection = DatasetRepository.ExtractCsvSection(result, "Proposed rows for output/csv/training_3s_samples.csv:");
-                List<SampleRecord> newTrainingSamples = (trainingCsvSection != null)
-                    ? DatasetRepository.LoadSamplesFromText(trainingCsvSection)
-                    : new();
-
-                // Remove any samples that overlap any samples already in the training set to avoid duplicates.
-                newTrainingSamples.RemoveAll(sample =>
-                    Repository.FindOverlapsIn(
-                        Repository.TrainingSamples,
-                        samplesSeconds: 3,
-                        sample,
-                        sampleSeconds: 3).Any());
-
-                // Now remove any that overlap with any samples already proposed to avoid duplicates.
-                newTrainingSamples.RemoveAll(sample =>
-                    Repository.FindOverlapsIn(
-                        Repository.ProposedTrainingSamples,
-                        samplesSeconds: 3,
-                        sample,
-                        sampleSeconds: 3).Any());
-
-                // Finally, remove any that overlap with any samples already in the rejected set.
-                newTrainingSamples.RemoveAll(sample =>
-                    Repository.FindOverlapsIn(
-                        Repository.RejectedTrainingSamples,
-                        samplesSeconds: 3,
-                        sample,
-                        sampleSeconds: 3).Any());
-
-                Repository.ProposeTrainingSamples(newTrainingSamples);
-            }
-            NavigationService?.Navigate(new AddTrainingSamplesPage(Repository, Category));
         }
 
         private bool _enableUpdateTags = true;
@@ -235,6 +262,7 @@ namespace DatasetManager
             try
             {
                 await OrcaHelloHelper.UpdateModeratedTagsAsync(filteredSamples);
+                Repository.Save();
             }
             finally
             {

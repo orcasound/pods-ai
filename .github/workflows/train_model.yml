@@ -44,7 +44,7 @@ jobs:
 
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
         with:
           egress-policy: audit
 
@@ -67,15 +67,15 @@ jobs:
 
       - name: Download WAV files
         run: |
-          python src/download_wavs.py
+          python tools/download_wavs.py
 
       - name: Process humpback signal wavs
         run: |
-          python src/process_humpback_wavs.py
+          python models/podsai/training/process_humpback_wavs.py
 
       - name: Train model
         run: >
-          python src/train_podsai_model.py
+          python models/podsai/training/train_podsai_model.py
           --output_dir ${{ inputs.output_dir }}
           --epochs ${{ inputs.epochs }}
           --batch_size ${{ inputs.batch_size }}

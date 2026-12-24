@@ -19,7 +19,7 @@ jobs:
 
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
         with:
           egress-policy: block
           allowed-endpoints: >
@@ -40,7 +40,7 @@ jobs:
         uses: fkirc/skip-duplicate-actions@68d9818f695f5790eaca026a4c1531c4985ccc4b  # v5.3.3
         with:
           cancel_others: 'false'
-          paths: '["requirements.txt", "output/csv/training_3s_samples.csv", "output/csv/testing_60s_samples.csv", "output/csv/dclde_60s_samples.csv", "src/audio_utils.py", "src/download_wavs.py", "src/model_revisions.py", "external/orca-hls-utils", ".github/workflows/validate_wav_overlap.yml"]'
+          paths: '["requirements.txt", "output/csv/training_3s_samples.csv", "output/csv/testing_60s_samples.csv", "output/csv/dclde_60s_samples.csv", "lib/audio_utils.py", "tools/download_wavs.py", "models/podsai/model_revisions.py", "external/orca-hls-utils", ".github/workflows/validate_wav_overlap.yml"]'
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         if: steps.skip_check.outputs.should_skip != 'true'
@@ -58,4 +58,4 @@ jobs:
 
       - name: Validate CSV overlap rules
         if: steps.skip_check.outputs.should_skip != 'true'
-        run: python src/download_wavs.py --validate-only
+        run: python tools/download_wavs.py --validate-only

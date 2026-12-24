@@ -21,7 +21,7 @@ pip install -r requirements-onnx.txt
 Run the command from the repository root:
 
 ```bash
-python src/export_podsai_onnx.py \
+python tools/export_podsai_onnx.py \
     --model davethaler/whale-call-detector \
     --revision <revision> \
     --out podsai.onnx
@@ -52,7 +52,7 @@ The model's time and mel dimensions are fixed at export time. If you change
 Use the ONNX file with `run_inference.py`:
 
 ```bash
-python src/run_inference.py sample.wav --model podsai --model-path podsai.onnx
+python models/run_inference.py sample.wav --model podsai --model-path podsai.onnx
 ```
 
 ONNX inference also loads the feature-extractor configuration from the matching

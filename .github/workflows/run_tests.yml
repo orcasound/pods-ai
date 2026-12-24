@@ -37,7 +37,10 @@ jobs:
               - 'requirements-onnx.txt'
               - 'output/csv/**'
               - 'tests/**'
-              - 'src/**'
+              - 'evaluation/**'
+              - 'lib/**'
+              - 'models/**'
+              - 'tools/**'
               - 'external/orca-hls-utils'
               - '.github/workflows/run_tests.yml'
               - '!**/*.md'
@@ -54,7 +57,7 @@ jobs:
 
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
         with:
           egress-policy: block
           allowed-endpoints: >
@@ -81,7 +84,7 @@ jobs:
         uses: fkirc/skip-duplicate-actions@68d9818f695f5790eaca026a4c1531c4985ccc4b  # v5.3.3
         with:
           cancel_others: 'false'
-          paths: '["requirements.txt", "requirements-onnx.txt", "output/csv/**", "tests/**", "src/**", "external/orca-hls-utils", ".github/workflows/run_tests.yml"]'
+          paths: '["requirements.txt", "requirements-onnx.txt", "output/csv/**", "tests/**", "evaluation/**", "lib/**", "models/**", "tools/**", "external/orca-hls-utils", ".github/workflows/run_tests.yml"]'
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         if: steps.skip_check.outputs.should_skip != 'true'
@@ -113,8 +116,8 @@ jobs:
       - name: Export PODS-AI ONNX model
         if: steps.skip_check.outputs.should_skip != 'true'
         run: |
-          revision="$(python -c 'from src.model_revisions import LATEST_PODSAI_MODEL_REVISION; print(LATEST_PODSAI_MODEL_REVISION)')"
-          python src/export_podsai_onnx.py --revision "$revision" --out podsai.onnx
+          revision="$(python -c 'from models.podsai.model_revisions import LATEST_PODSAI_MODEL_REVISION; print(LATEST_PODSAI_MODEL_REVISION)')"
+          python tools/export_podsai_onnx.py --revision "$revision" --out podsai.onnx
 
       - name: Run unit tests
         if: steps.skip_check.outputs.should_skip != 'true'
@@ -174,7 +177,7 @@ jobs:
         uses: fkirc/skip-duplicate-actions@68d9818f695f5790eaca026a4c1531c4985ccc4b  # v5.3.3
         with:
           cancel_others: 'false'
-          paths: '["requirements.txt", "requirements-onnx.txt", "output/csv/**", "tests/**", "src/**", "external/orca-hls-utils", ".github/workflows/run_tests.yml"]'
+          paths: '["requirements.txt", "requirements-onnx.txt", "output/csv/**", "tests/**", "evaluation/**", "lib/**", "models/**", "tools/**",  "external/orca-hls-utils", ".github/workflows/run_tests.yml"]'
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         if: steps.skip_check.outputs.should_skip != 'true'
@@ -207,8 +210,8 @@ jobs:
         env:
           PYTHONIOENCODING: utf-8
         run: |
-          $revision = python -c "from src.model_revisions import LATEST_PODSAI_MODEL_REVISION; print(LATEST_PODSAI_MODEL_REVISION)"
-          python src/export_podsai_onnx.py --revision $revision --out podsai.onnx
+          $revision = python -c "from models.podsai.model_revisions import LATEST_PODSAI_MODEL_REVISION; print(LATEST_PODSAI_MODEL_REVISION)"
+          python tools/export_podsai_onnx.py --revision $revision --out podsai.onnx
 
       - name: Run unit tests
         if: steps.skip_check.outputs.should_skip != 'true'

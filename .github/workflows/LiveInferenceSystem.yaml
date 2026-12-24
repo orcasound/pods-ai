@@ -37,16 +37,16 @@ jobs:
           filters: |
             src:
               - LiveInferenceSystem/**
-              - src/audio_utils.py
-              - src/orca_hls.py
+              - lib/audio_utils.py
+              - lib/orca_hls.py
               - external/orca-hls-utils
               - external/orcahello
-              - src/LiveInferenceOrchestrator.py
-              - src/model_inference.py
-              - src/model_revisions.py
-              - src/orcahello_inference.py
-              - src/podsai_inference.py
-              - src/spectrogram_visualizer.py
+              - models/podsai/LiveInferenceOrchestrator.py
+              - models/model_inference.py
+              - models/podsai/model_revisions.py
+              - models/orcahello/orcahello_inference.py
+              - models/podsai/podsai_inference.py
+              - tools/spectrogram_visualizer.py
               - .github/workflows/LiveInferenceSystem.yaml
 
   test-docker:
