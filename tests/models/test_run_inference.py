@@ -46,7 +46,7 @@ def _make_podsai_model_mock(num_local: int = 10) -> MagicMock:
     """Return a mock PODS-AI model whose predict() returns an 8-class result."""
     mock_model = MagicMock()
 
-    # 8-class label mapping matching the standard schema.
+    # 9-class label mapping matching the standard schema.
     mock_model.id2label = {
         0: "water",
         1: "resident",
@@ -56,6 +56,7 @@ def _make_podsai_model_mock(num_local: int = 10) -> MagicMock:
         5: "jingle",
         6: "human",
         7: "bird",
+        8: "hum",
     }
     mock_model.label2id = {v: k for k, v in mock_model.id2label.items()}
     mock_model.threshold = 0.5
@@ -77,6 +78,7 @@ def _make_podsai_model_mock(num_local: int = 10) -> MagicMock:
         "jingle": 0.0,
         "human": 0.0,
         "bird": 0.0,
+        "hum": 0.0,
     }
 
     mock_model.predict.return_value = {
@@ -197,10 +199,10 @@ def _verify_binary_prediction(result: dict, audio_type: str) -> None:
 def _verify_podsai_result_structure(result: dict) -> None:
     """Verify PODS-AI result has expected structure and valid values."""
 
-    # Currently the published PODS-AI model only has 7 classes, so accept it too for now.
-    # TODO: clean this up once the 8-class model is published.
-    old_expected_classes = {"water", "resident", "transient", "humpback", "vessel", "jingle", "human"}
-    expected_classes = {"water", "resident", "transient", "humpback", "vessel", "jingle", "human", "bird"}
+    # Currently the published PODS-AI model only has 8 classes, so accept it too for now.
+    # TODO: clean this up once the 9-class model is published.
+    old_expected_classes = {"water", "resident", "transient", "humpback", "vessel", "jingle", "human", "bird"}
+    expected_classes = {"water", "resident", "transient", "humpback", "vessel", "jingle", "human", "bird", "hum"}
 
     assert "probabilities" in result
     assert "global_prediction_label" in result
@@ -247,7 +249,7 @@ def _verify_podsai_prediction(result: dict, audio_type: str, allow_category_matc
     actual = result["global_prediction_label"]
 
     whale_classes = {"resident", "transient", "humpback"}
-    non_whale_classes = {"water", "vessel", "human", "jingle", "bird"}
+    non_whale_classes = {"water", "vessel", "human", "jingle", "bird", "hum"}
 
     if allow_category_match:
         # Category match mode.
@@ -354,6 +356,7 @@ class TestRunInferencePodsAI:
                     "jingle": 0.0,
                     "human": 0.0,
                     "bird": 0.0,
+                    "hum": 0.0,
                 },
                 "hop_duration": 2.0,
                 "segment_duration": 3.0,
@@ -377,9 +380,9 @@ class TestRunInferencePodsAI:
         finally:
             Path(wav_path).unlink(missing_ok=True)
 
-    def test_probabilities_cover_all_seven_classes(self):
-        """All 8 PODS-AI class labels are present in the probabilities output."""
-        expected_labels = {"water", "resident", "transient", "humpback", "vessel", "jingle", "human", "bird"}
+    def test_probabilities_cover_all_classes(self):
+        """All 9 PODS-AI class labels are present in the probabilities output."""
+        expected_labels = {"water", "resident", "transient", "humpback", "vessel", "jingle", "human", "bird", "hum"}
         wav_path = _make_wav()
         try:
             mock_model = _make_podsai_model_mock()
@@ -419,7 +422,7 @@ class TestRunInferencePodsAI:
             # "water" has low average probability (0.1) since most windows don't predict it.
             assert result["probabilities"]["water"] == 0.1
             # Classes never predicted should still be 0.0.
-            for label in ["transient", "humpback", "vessel", "jingle", "human", "bird"]:
+            for label in ["transient", "humpback", "vessel", "jingle", "human", "bird", "hum"]:
                 assert result["probabilities"][label] == 0.0
         finally:
             Path(wav_path).unlink(missing_ok=True)
@@ -444,6 +447,7 @@ class TestRunInferencePodsAI:
                     "jingle": 0.0,
                     "human": 0.0,
                     "bird": 0.0,
+                    "hum": 0.0,
                 },
             }
             with patch.object(ri_module, "get_model_inference", return_value=mock_model):
@@ -1247,6 +1251,11 @@ class TestIntegrationWithRealModels:
         """Path to a real 60-second bird/signal wav file for testing."""
         return self._get_testing_wav_path("bird")
 
+    @pytest.fixture
+    def hum_wav_path(self) -> str:
+        """Path to a real 60-second hum/signal wav file for testing."""
+        return self._get_testing_wav_path("hum")
+
     # Parametrized tests for PODS-AI model on different audio types.
     @pytest.mark.parametrize("label,wav_file,xfail_reason", [
         ("resident", "rpi-sunset-bay_2026_01_08_01_52_41_PST.wav", None),
@@ -1257,6 +1266,7 @@ class TestIntegrationWithRealModels:
         ("human", "rpi-sunset-bay_2024_07_19_12_50_10_PDT.wav", None),
         ("jingle", "rpi-bush-point_2026_07_19_09_54_50_PDT.wav", None),
         ("bird", "rpi-port-townsend_2026_08_07_10_05_51_PDT.wav", "PODS-AI model may misclassify bird as jingle"),
+        ("hum", "rpi-andrews-bay_2026_02_16_11_48_35_PST.wav", "PODS-AI model may misclassify hum as resident"),
     ])
     def test_podsai_model_inference(
         self,
@@ -1289,6 +1299,7 @@ class TestIntegrationWithRealModels:
         ("human", "rpi-sunset-bay_2024_07_19_12_50_10_PDT.wav", None),
         ("jingle", "rpi-bush-point_2026_07_19_09_54_50_PDT.wav", None),
         ("bird", "rpi-port-townsend_2026_08_07_10_05_51_PDT.wav", "PODS-AI model may misclassify bird as jingle"),
+        ("hum", "rpi-andrews-bay_2026_02_16_11_48_35_PST.wav", None),
     ])
     def test_podsai_onnx_model_inference(
         self,
@@ -1329,6 +1340,8 @@ class TestIntegrationWithRealModels:
         ("jingle", "rpi-bush-point_2026_07_19_09_54_50_PDT.wav", "podsai", "podsai_model_path"),
         ("bird", "rpi-port-townsend_2026_08_07_10_05_51_PDT.wav", "orcahello", "orcahello_model_path"),
         ("bird", "rpi-port-townsend_2026_08_07_10_05_51_PDT.wav", "podsai", "podsai_model_path"),
+        ("hum", "rpi-andrews-bay_2026_02_16_11_48_35_PST.wav", "orcahello", "orcahello_model_path"),
+        ("hum", "rpi-andrews-bay_2026_02_16_11_48_35_PST.wav", "podsai", "podsai_model_path"),
     ])
     def test_cli_integration(
         self,
@@ -1386,6 +1399,8 @@ class TestIntegrationWithRealModels:
          "OrcaHello SRKW detector may predict resident on jingle clips"),
         ("bird", "rpi-port-townsend_2026_08_07_10_05_51_PDT.wav",
          "OrcaHello SRKW detector may predict resident on bird clips"),
+        ("hum", "rpi-andrews-bay_2026_02_16_11_48_35_PST.wav",
+         "OrcaHello SRKW detector may predict resident on hum clips"),
     ])
     def test_orcahello_model_inference(
         self,
