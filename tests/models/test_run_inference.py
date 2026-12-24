@@ -1266,7 +1266,7 @@ class TestIntegrationWithRealModels:
         ("human", "rpi-sunset-bay_2024_07_19_12_50_10_PDT.wav", None),
         ("jingle", "rpi-bush-point_2026_07_19_09_54_50_PDT.wav", None),
         ("bird", "rpi-port-townsend_2026_08_07_10_05_51_PDT.wav", "PODS-AI model may misclassify bird as jingle"),
-        ("hum", "rpi-andrews-bay_2026_02_16_11_48_35_PST.wav", "PODS-AI model may misclassify hum as resident"),
+        ("hum", "rpi-andrews-bay_2026_08_27_06_26_54_PDT.wav", None),
     ])
     def test_podsai_model_inference(
         self,
@@ -1299,7 +1299,7 @@ class TestIntegrationWithRealModels:
         ("human", "rpi-sunset-bay_2024_07_19_12_50_10_PDT.wav", None),
         ("jingle", "rpi-bush-point_2026_07_19_09_54_50_PDT.wav", None),
         ("bird", "rpi-port-townsend_2026_08_07_10_05_51_PDT.wav", "PODS-AI model may misclassify bird as jingle"),
-        ("hum", "rpi-andrews-bay_2026_02_16_11_48_35_PST.wav", None),
+        ("hum", "rpi-andrews-bay_2026_08_27_06_26_54_PDT.wav", None),
     ])
     def test_podsai_onnx_model_inference(
         self,
@@ -1340,8 +1340,8 @@ class TestIntegrationWithRealModels:
         ("jingle", "rpi-bush-point_2026_07_19_09_54_50_PDT.wav", "podsai", "podsai_model_path"),
         ("bird", "rpi-port-townsend_2026_08_07_10_05_51_PDT.wav", "orcahello", "orcahello_model_path"),
         ("bird", "rpi-port-townsend_2026_08_07_10_05_51_PDT.wav", "podsai", "podsai_model_path"),
-        ("hum", "rpi-andrews-bay_2026_02_16_11_48_35_PST.wav", "orcahello", "orcahello_model_path"),
-        ("hum", "rpi-andrews-bay_2026_02_16_11_48_35_PST.wav", "podsai", "podsai_model_path"),
+        ("hum", "rpi-andrews-bay_2026_08_27_06_26_54_PDT.wav", "orcahello", "orcahello_model_path"),
+        ("hum", "rpi-andrews-bay_2026_08_27_06_26_54_PDT.wav", "podsai", "podsai_model_path"),
     ])
     def test_cli_integration(
         self,
@@ -1399,7 +1399,7 @@ class TestIntegrationWithRealModels:
          "OrcaHello SRKW detector may predict resident on jingle clips"),
         ("bird", "rpi-port-townsend_2026_08_07_10_05_51_PDT.wav",
          "OrcaHello SRKW detector may predict resident on bird clips"),
-        ("hum", "rpi-andrews-bay_2026_02_16_11_48_35_PST.wav",
+        ("hum", "rpi-andrews-bay_2026_08_27_06_26_54_PDT.wav",
          "OrcaHello SRKW detector may predict resident on hum clips"),
     ])
     def test_orcahello_model_inference(
