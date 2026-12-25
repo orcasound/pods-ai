@@ -47,7 +47,7 @@ The `dclde_60s_samples.csv` and `dclde_test_60s_samples.csv` manifests instead r
 encoded by each DCLDE source recording's filename. Their URIs point directly to the corresponding
 Google Cloud Storage objects, rather than to Orcasite, so neither the Orcasite two-second offset nor an
 OrcaHello detection timestamp is used. In `dclde_test_60s_samples.csv`, this value is stored in the
-`Timestamp` column; it identifies the start of the full source recording, not an annotation within that
+`Timestamp` column; it identifies a time of or a time near the start of the full source recording, not an annotation within that
 recording. The `_PST` suffix in that manifest follows its legacy Pacific-time naming convention and is
 not intended to override daylight-saving time in the source date.
 
