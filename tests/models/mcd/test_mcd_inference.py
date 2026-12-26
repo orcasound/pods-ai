@@ -1,6 +1,7 @@
 """Unit tests for MCD inference and score aggregation."""
 
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
@@ -229,10 +230,24 @@ def test_bin_checkpoint_requires_safe_torch_version(tmp_path, monkeypatch):
     """Never fall back to unrestricted pickle loading for binary weights."""
     checkpoint = tmp_path / "pytorch_model.bin"
     checkpoint.write_bytes(b"not loaded")
-    monkeypatch.setattr(torch, "__version__", "2.5.1")
+    monkeypatch.setattr(torch, "__version__", "2.9.1")
+    load = Mock()
+    monkeypatch.setattr(torch, "load", load)
 
-    with pytest.raises(RuntimeError, match="PyTorch 2.6"):
+    with pytest.raises(RuntimeError, match=r"PyTorch 2\.10\.0"):
         _read_state_dict(checkpoint)
+    load.assert_not_called()
+
+
+def test_read_state_dict_accepts_patched_torch(tmp_path, monkeypatch):
+    checkpoint = tmp_path / "pytorch_model.bin"
+    state = {"weight": object()}
+    load = Mock(return_value={"state_dict": state})
+    monkeypatch.setattr(torch, "__version__", "2.10.0+cu128")
+    monkeypatch.setattr(torch, "load", load)
+
+    assert _read_state_dict(checkpoint) is state
+    load.assert_called_once_with(checkpoint, map_location="cpu", weights_only=True)
 
 
 def test_materialize_model_translates_hub_errors(monkeypatch):

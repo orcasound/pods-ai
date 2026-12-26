@@ -768,6 +768,23 @@ class TestEvaluateModel:
         assert result.skipped == 1
         assert result.correct == 0
 
+    def test_skips_empty_prediction_and_evaluates_next_wav(self, tmp_path, capsys):
+        wav_dir = tmp_path / "testing-wav"
+        wav_files = [
+            *_make_wav(wav_dir, "resident", "rpi_orcasound_lab", "2023_08_18_00_59_53_PST"),
+            *_make_wav(wav_dir, "resident", "rpi_orcasound_lab", "2023_08_18_01_59_53_PST"),
+        ]
+        predictions = [
+            {"local_predictions": [], "global_prediction_label": "resident"},
+            {"local_predictions": ["resident"], "global_prediction_label": "resident"},
+        ]
+        with patch("evaluation.compare_models.run_inference", side_effect=predictions):
+            result = evaluate_model("podsai", "./model", wav_files, wav_dir)
+
+        assert result.skipped == 1
+        assert result.correct == 1
+        assert "[podsai] Error on" in capsys.readouterr().out
+
     def test_podsai_resident_prediction_correct(self, tmp_path):
         """PODS-AI "resident" prediction for a resident sample counts as correct."""
         wav_dir = tmp_path / "testing-wav"

@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import json
 import math
-import re
 from dataclasses import dataclass, fields
 from numbers import Integral, Real
 from pathlib import Path
@@ -23,6 +22,7 @@ import numpy as np
 import soundfile as sf
 import torch
 from huggingface_hub import snapshot_download
+from packaging.version import InvalidVersion, Version
 from scipy.signal import butter, resample_poly, sosfilt, sosfiltfilt
 from torch import nn
 from transformers import AutoConfig, AutoFeatureExtractor, AutoModelForAudioClassification
@@ -208,13 +208,13 @@ def _read_state_dict(path: Path) -> dict[str, torch.Tensor]:
 
         state: Any = load_file(str(path), device="cpu")
     else:
-        version_match = re.match(r"^(\d+)\.(\d+)", torch.__version__)
-        if (
-            version_match is None
-            or tuple(map(int, version_match.groups())) < (2, 6)
-        ):
+        try:
+            supported = Version(torch.__version__) >= Version("2.10.0")
+        except InvalidVersion:
+            supported = False
+        if not supported:
             raise RuntimeError(
-                "Loading pytorch_model.bin safely requires PyTorch 2.6 or "
+                "Loading pytorch_model.bin requires PyTorch 2.10.0 or "
                 "newer. Upgrade PyTorch or provide model.safetensors."
             )
         state = torch.load(path, map_location="cpu", weights_only=True)

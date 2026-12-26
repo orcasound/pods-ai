@@ -621,7 +621,7 @@ def evaluate_model(
 
         if "local_predictions" in inference_result and not inference_result["local_predictions"]:
             # Empty means audio failed to load; predict()'s fallback label must not be scored as a match.
-            print(f"  [{display_model_type}] Error on {wav_path.name}: no segments processed")
+            print(f"  [{comparison_model_type}] Error on {wav_path.name}: no segments processed")
             result.skipped += 1
             continue
 
