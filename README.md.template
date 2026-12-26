@@ -250,3 +250,22 @@ Set the `AZURE_COSMOS_CONNECTIONSTRING` environment variable to the connection s
 Azure Cosmos DB account.
 
 The app reads `output/csv/training_3s_samples.csv` and `output/csv/testing_60s_samples.csv`, and uses WAVs under `output/wav` and `output/testing-wav`. To run it against a repository checkout elsewhere, pass that checkout’s path after `--`.
+
+## Azure Configuration Setup
+
+The `kubectl` commands require AKS configuration files locally.  To set this up, do the following:
+
+1. Install the Azure CLI with:
+```
+winget install --exact --id Microsoft.AzureCLI
+```
+2. Log into AKS:
+```
+az login
+```
+
+3. Get credentials:
+```
+az aks get-credentials --resource-group LiveSRKWNotificationSystem --name inference-system-AKS
+```
+This will create your `%HOMEPATH%\.kube\config` file.
