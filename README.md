@@ -11,61 +11,66 @@ A comparison between the latest [PODS-AI model](https://huggingface.co/davethale
 [OrcaHello](https://github.com/orcasound/orcahello) model is:
 
 ```
-================================================================================================================
+================================================================================================================================
 Model Comparison Summary
-================================================================================================================
-Model           Evaluated   Correct  Accuracy      F1    RFP%    RFN%    TFP%    TFN%    HFP%    HFN%   Avg Time
-----------------------------------------------------------------------------------------------------------------
-orcahello             832       711     85.5%   0.261   16.4%    9.9%    0.0%  100.0%    0.0%  100.0%      6.40s
-oldpodsai             832       759     91.2%   0.749    5.4%   21.5%    0.9%   27.6%    0.2%   40.0%      7.48s
-podsai                832       773     92.9%   0.770    5.1%   17.4%    2.4%   20.7%    0.1%   26.7%     11.72s
-================================================================================================================
+dataset_version: v1.0.0
+dataset_git_tag: TestingDataset.v1.0.0
+================================================================================================================================
+Model           Variant         Evaluated   Correct  Accuracy      F1    RFP%    RFN%    TFP%    TFN%    HFP%    HFN%   Avg Time
+--------------------------------------------------------------------------------------------------------------------------------
+orcahello       default               844       718     85.1%   0.259   16.9%    9.9%    0.0%  100.0%    0.0%  100.0%      8.00s
+oldpodsai       default               844       776     91.9%   0.767    6.3%   17.4%    2.7%   20.7%    0.0%   26.7%     11.18s
+podsai          default               844       791     93.7%   0.787    7.5%   14.5%    0.7%   24.1%    0.0%   40.0%     11.67s
+================================================================================================================================
 
 Definitions:
   Accuracy     = Correct / Evaluated
   Correct      = orcahello: resident vs other; oldpodsai/podsai/custom: category in prediction set
-                 abiotic also accepts water, vessel, or jingle
+                 abiotic also accepts water, vessel, jingle, or hum
   F1           = macro F1 over humpback, resident, and transient classes that are present
   [R|T|H]FP%   = among non-[R|T|H] samples, fraction predicted as that class
   [R|T|H]FN%   = among actual samples of that class, fraction predicted as another class
   Avg Time     = average time spent in model predict() per 60-second WAV file
   Note         = compares end-to-end 60-second inference on all WAV files in --wav-dir
 
-Confusion Matrix for orcahello (rows=actual, cols=predicted):
+Confusion Matrix for orcahello default (rows=actual, cols=predicted):
                 other  resident     total
     abiotic       486        10       496
        bird         0        10        10
-      human         0         9         9
+        hum         6         4        10
+      human         0        10        10
    humpback         5        10        15
      jingle         0        14        14
    resident        24       218       242
-  transient         1        28        29
-     vessel         0         6         6
+  transient         2        27        29
+     vessel         0         7         7
       water         1        10        11
 
-Confusion Matrix for oldpodsai (rows=actual, cols=predicted):
-                  bird      human   humpback     jingle   resident  transient     vessel      water      total
-    abiotic         14          5          0         30          2          1        421         23        496
-       bird          1          0          0          0          7          0          2          0         10
-      human          0          7          0          2          0          0          0          0          9
-   humpback          0          0          8          1          1          0          4          1         15
-     jingle          0          0          0         14          0          0          0          0         14
-   resident          4          0          0          4        190          0         40          4        242
-  transient          0          0          0          0         12         13          4          0         29
-     vessel          0          0          0          0          0          0          6          0          6
-      water          0          0          0          0          0          0          9          2         11
-
-Confusion Matrix for podsai (rows=actual, cols=predicted):
+Confusion Matrix for oldpodsai default (rows=actual, cols=predicted):
                   bird      human   humpback     jingle   resident  transient     vessel      water      total
     abiotic          0          0          0        276          3          0        212          5        496
-       bird          2          0          0          3          2          0          3          0         10
-      human          0          8          0          1          0          0          0          0          9
+       bird          2          0          0          1          4          0          3          0         10
+        hum          0          0          0          6          4          0          0          0         10
+      human          0          8          0          1          0          1          0          0         10
    humpback          0          0         11          2          0          0          2          0         15
      jingle          0          0          0         14          0          0          0          0         14
-   resident          0          1          0         18        199          2         21          1        242
-  transient          0          0          0          0         14         13          2          0         29
-     vessel          0          0          0          0          0          0          6          0          6
-      water          0          0          0          3          0          0          6          2         11
+   resident          0          1          0         18        198          3         20          2        242
+  transient          0          0          0          0         15         12          2          0         29
+     vessel          0          0          0          0          1          0          6          0          7
+      water          0          0          0          3          0          0          5          3         11
+
+Confusion Matrix for podsai default (rows=actual, cols=predicted):
+                  bird        hum      human   humpback     jingle   resident  transient     vessel      water      total
+    abiotic          0        187          0          0         55          6          0        215         33        496
+       bird          1          2          0          0          1          5          0          1          0         10
+        hum          0          6          0          0          0          4          0          0          0         10
+      human          0          0          8          0          1          0          1          0          0         10
+   humpback          0          2          0          9          1          1          0          1          1         15
+     jingle          0          0          0          0         13          1          0          0          0         14
+   resident          0         12          2          0          5        207          0         12          4        242
+  transient          0          1          0          0          0         18          9          1          0         29
+     vessel          0          0          0          0          0          1          0          6          0          7
+      water          0          1          0          0          2          0          0          4          4         11
 ```
 
 NOTE 1: The results above may be biased against models, compared to what would be expected on live
@@ -77,54 +82,6 @@ periods, at least 2 of which must pass 60% confidence of a whale category before
 that whale category.  Thus, if 2 out of 20 non-whale samples were mis-predicted as resident,
 the F1 for the individual 3-second periods may be 90% but the 60-second sample would still
 result in a false positive.
-
-### Hum-category comparison
-
-A comparison between the eight-class `podsai` model and a locally
-fine-tuned nine-class model with `hum` added (`custom`) is:
-
-```
-================================================================================================================================
-Model Comparison Summary
-================================================================================================================================
-Model           Variant         Evaluated   Correct  Accuracy      F1    RFP%    RFN%    TFP%    TFN%    HFP%    HFN%   Avg Time
---------------------------------------------------------------------------------------------------------------------------------
-podsai          default               836       774     92.6%   0.771    6.1%   17.4%    2.6%   20.7%    0.0%   26.7%      3.19s
-custom          default               836       760     90.9%   0.640    5.1%   20.2%    3.6%   20.7%    0.2%   60.0%      3.28s
-================================================================================================================================
-```
-
-See [Model Comparison](#model-comparison) above for metric definitions.
-
-Confusion Matrix for podsai default (rows=actual, cols=predicted):
-```
-                  bird      human   humpback     jingle   resident  transient     vessel      water      total
-    abiotic          0          0          0        276          3          0        212          5        496
-       bird          2          0          0          1          4          0          3          0         10
-        hum          0          0          0          0          4          0          0          0          4
-      human          0          8          0          1          0          0          0          0          9
-   humpback          0          0         11          2          0          0          2          0         15
-     jingle          0          0          0         14          0          0          0          0         14
-   resident          0          1          0         18        198          3         20          2        242
-  transient          0          0          0          0         15         12          2          0         29
-     vessel          0          0          0          0          0          0          6          0          6
-      water          0          0          0          3          0          0          5          3         11
-```
-
-Confusion Matrix for custom default (rows=actual, cols=predicted):
-```
-                  bird      human   humpback     jingle   resident  transient     vessel      water      total
-    abiotic          6          0          0         65          2          0        411         12        496
-       bird          6          0          0          0          2          0          2          0         10
-        hum          0          0          0          0          3          0          1          0          4
-      human          0          9          0          0          0          0          0          0          9
-   humpback          0          0          6          1          0          0          8          0         15
-     jingle          1          0          0         12          0          0          1          0         14
-   resident          2          1          0          5        192          5         34          3        242
-  transient          0          0          0          0         11         16          2          0         29
-     vessel          0          0          0          0          0          0          6          0          6
-      water          0          0          0          0          0          0         10          1         11
-```
 
 ## Getting Started
 
