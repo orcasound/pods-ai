@@ -24,6 +24,10 @@ python evaluation/compare_models.py [options]
 | `--models MODEL_LIST` | Comma-separated built-in names. Include `custom` to evaluate the custom PODS-AI model. Default: `orcahello,oldpodsai,podsai`. |
 | `--custom-model-path PATH_OR_HF_ID` | Local custom model file/directory, PODS-AI-compatible ONNX file, or Hugging Face repository ID. Required when `custom` is in `--models`; supplying it without `custom` adds `custom` automatically. |
 | `--custom-model-revision REVISION` | Optional revision for a custom Hugging Face model. Ignored for local paths. |
+| `--mcd-model-path PATH_OR_HF_ID` | Standalone MCD checkpoint directory or Hugging Face repository ID. When `mcd` is selected, the default is `aibatchelor22/mcd-v2`. Supplying this option without `mcd` in `--models` adds it automatically. |
+| `--mcd-model-revision REVISION` | Optional revision for an MCD Hugging Face model. Ignored for local directories. |
+| `--mcd-inference-path {compact-crop,reference}` | MCD feature-extraction implementation. Default: `compact-crop`. |
+| `--mcd-aggregation-config JSON_PATH` | Optional JSON file that overrides the built-in MCD aggregation operating point. |
 | `--orcahello-model-path PATH_OR_HF_ID` | OrcaHello model path, PODS-AI-compatible ONNX file, or Hub ID. Default: `orcasound/orcahello-srkw-detector-v1`. |
 | `--orcahello-model-revision REVISION` | Optional Hugging Face revision for OrcaHello. Used only when `--orcahello-model-path` is a Hub ID. |
 | `--podsai-model-path PATH_OR_HF_ID` | PODS-AI model path, ONNX file, or Hub ID for `oldpodsai` and `podsai`. Default: `davethaler/whale-call-detector`. |
@@ -40,6 +44,7 @@ Built-in model names map to these inference backends:
 | `orcahello` | OrcaHello | `--orcahello-model-revision` |
 | `oldpodsai` | PODS-AI | Pinned previous revision |
 | `podsai` | PODS-AI | `--podsai-model-revision` |
+| `mcd` | Multispecies Cetacean Detector trigger/source/ecotype AST | `--mcd-model-revision` |
 
 Unknown names cause an error before model loading. The WAV directory must
 exist and contain at least one category WAV file. Supported background
@@ -48,9 +53,10 @@ categories include `other`, `abiotic`, `water`, `vessel`, `jingle`, `human`,
 
 Each run prints `dataset_version` in its log and comparison summary. The
 version source is unambiguous: a present JSON sidecar must contain a valid
-`git_tag`, otherwise an exact `TestingDataset.vMAJOR.MINOR.PATCH` tag on the
-checked-out repository `HEAD` is used when the WAV directory is the repository
-test set. If neither source exists, the result is `unversioned` with no tag.
+`git_tag`; otherwise, exactly one `TestingDataset.vMAJOR.MINOR.PATCH` tag must
+point at the checked-out repository `HEAD` when the WAV directory is the
+repository test set. If there is no sidecar and HEAD has zero or multiple
+matching tags, the result is `unversioned` with no tag.
 CSV manifests are sample lists only and never declare dataset versions.
 
 Use the exact `TestingDataset.vMAJOR.MINOR.PATCH` tag form. The sidecar tag
@@ -143,7 +149,7 @@ adding a segment gate. The cap is also configurable in the Python API and
 orchestrator config. Probability strategies do not use this event requirement.
 See the [event/segment examples](LiveInferenceOrchestrator.md#example-configuration).
 
-### Inference contract
+### PODS-AI inference contract
 
 The model artifact must be loadable by:
 
@@ -171,16 +177,22 @@ input and result contract is:
   is the mean raw probability of the fallback class across
   all segments, or `0.0` if no segments are available.
 
-An artifact that cannot be loaded by this backend or a factory result without
-`predict()` is rejected before any test sample is evaluated.
+When the custom model's turn is reached, an artifact that cannot be loaded by
+this backend, or a factory result without `predict()`, is rejected before any
+test sample is evaluated for that model. Models listed earlier in `--models`
+may already have completed evaluation.
 
-### Model value resolution
+### Custom model value resolution
 
 1. If `VALUE` resolves to an existing file or directory, it is passed to the
    loader as a local model path. The command expands `~` before loading.
 2. A missing value beginning with `./`, `../`, `~`, `/`, `\`, or a Windows
    drive letter is treated as a missing local path and rejected before loading.
-3. Other missing values are passed to the Hugging Face loader as repository
+3. A value ending in `.onnx` is treated as a local ONNX file. If it does not
+   exist, evaluation reports `ONNX file not found`; it is not interpreted as a
+   Hugging Face repository ID. A value with a local path prefix, such as `./`,
+   `~/`, or `/`, fails earlier with `local custom model path does not exist`.
+4. Other missing values are passed to the Hugging Face loader as repository
    IDs. `--custom-model-revision` is forwarded for these values; it is ignored
    for local paths.
 
@@ -188,6 +200,75 @@ Invalid repository IDs, unavailable repositories, permission failures, and
 incompatible artifacts are reported as a single custom-model loading error
 that includes the loader exception type and message. A Python traceback is
 not printed by the CLI.
+
+## MCD models
+
+The `mcd` model name loads the Multispecies Cetacean Detector V2. Its Python
+inference modules are `mcd_inference` and `mcd_inference_full_spectrogram`,
+matching the `mcd` model-type identifier used by the CLI and shared inference
+factory. For example:
+
+```text
+python evaluation/compare_models.py \
+  --models podsai,mcd
+```
+
+This uses the stable `aibatchelor22/mcd-v2` checkpoint by default. Use
+`--mcd-model-path` to evaluate a different local or Hugging Face checkpoint.
+
+The checkpoint must contain `config.json`, `preprocessor_config.json`, model
+weights, and `multispecies_cetacean_config.json`. Deterministic preprocessing
+(mean subtraction, high-pass filtering, and optional active-RMS normalization)
+is read from the checkpoint metadata. Training-only augmentation is not used.
+
+This backend evaluates mono 16 kHz audio in 3-second windows with a 2-second
+hop. Its trigger, source, and ecotype probabilities are aggregated into
+`humpback`, `resident`, `transient`, and `other`. ONNX export is not yet
+supported for this multi-head backend. Because this model does not separate
+bird, human, vessel, jingle, and water, those categories are scored against its
+collapsed `other` output; the three whale categories remain class-aware.
+
+The default aggregation settings are the operating point selected on the held-out
+60-second validation set: product trigger combination; trigger threshold 0.20;
+KW/HW source thresholds 0.00/0.90; resident/transient ecotype thresholds
+0.25/0.60; and final humpback/resident/transient thresholds 0.10/0.70/0.50.
+The top-k and support defaults are 2 and 1/3/1 windows, respectively.
+Checkpoint aggregation metadata or an explicit
+`--mcd-aggregation-config` file can override this operating point.
+
+`compare_models.py` uses the deployment-oriented `compact-crop` inference path
+by default. It computes one full-recording spectrogram, slices overlapping
+feature windows from it, and crops the AST positional grid to the learned
+positions occupied by a real 3-second clip. Use
+`--mcd-inference-path reference` to compute every 3-second frontend
+independently. Compact-crop is faster but is an approximation and can change a
+small number of predictions. Checkpoints requiring per-window active-RMS level
+normalization automatically use the reference frontend even when compact-crop
+is selected.
+
+### MCD inference contract
+
+The model artifact must be loadable through its dedicated model type:
+
+```python
+get_model_inference(
+    model_type="mcd",
+    model_path=VALUE,
+    inference_path="compact-crop",
+)
+```
+
+The returned backend exposes `predict()` and follows the shared prediction
+mapping contract, including `global_prediction_label`, ordered
+`global_prediction_labels`, `global_confidence`, `local_predictions`,
+`local_confidences`, and `per_class_probabilities`. Its output label space is
+`other`, `humpback`, `resident`, and `transient`; it does not use PODS-AI's
+confidence/event thresholds or its `mean_thresholded` and `mean_top_k`
+aggregation strategies.
+
+`--mcd-model-path` uses the same local-path-versus-Hugging-Face-ID
+resolution rules described above. `--mcd-model-revision` is forwarded
+for a Hugging Face ID and ignored for a local checkpoint directory.
 
 ## Evaluation definitions
 

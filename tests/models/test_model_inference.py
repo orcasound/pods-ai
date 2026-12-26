@@ -18,6 +18,62 @@ def test_factory_rejects_removed_model_type():
         get_model_inference(model_type="fastai")
 
 
+def test_factory_rejects_legacy_multispecies_model_type():
+    """The public factory accepts only the canonical MCD identifier."""
+    from models.model_inference import get_model_inference
+
+    with pytest.raises(ValueError, match="Unknown model type"):
+        get_model_inference(
+            model_path="example/mcd",
+            model_type="multispecies_cetacean",
+        )
+
+
+def test_mcd_factory_uses_reference_backend():
+    """The canonical MCD identifier dispatches to the reference backend."""
+    from models.model_inference import get_model_inference
+
+    factory = MagicMock()
+    with patch.dict(
+        "sys.modules",
+        {"models.mcd.mcd_inference": SimpleNamespace(
+            get_mcd_inference=factory
+        )},
+    ):
+        result = get_model_inference(
+            model_path="example/mcd",
+            model_type="mcd",
+            inference_path="reference",
+            model_revision="abc123",
+        )
+
+    factory.assert_called_once_with(
+        "example/mcd", model_revision="abc123"
+    )
+    assert result is factory.return_value
+
+
+def test_mcd_factory_uses_compact_crop_backend():
+    """The canonical MCD identifier dispatches to compact-crop inference."""
+    from models.model_inference import get_model_inference
+
+    factory = MagicMock()
+    with patch.dict(
+        "sys.modules",
+        {"models.mcd.mcd_inference_full_spectrogram": SimpleNamespace(
+            get_full_spectrogram_mcd_inference=factory
+        )},
+    ):
+        result = get_model_inference(
+            model_path="example/mcd",
+            model_type="mcd",
+            inference_path="compact-crop",
+        )
+
+    factory.assert_called_once_with("example/mcd")
+    assert result is factory.return_value
+
+
 def test_onnx_factory_treats_unset_aggregation_options_as_omitted():
     """Explicit None defaults must not leak unsupported kwargs into ONNX."""
     from models.model_inference import get_model_inference

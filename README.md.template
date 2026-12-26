@@ -112,7 +112,7 @@ To have GitHub train a new model from the latest `main` branch:
    ```
    The Docker image reads this same revision from that file.
 8. Push the changes to a separate branch in the main repository.
-9. Generate a model comparison as follows. Go to https://github.com/orcasound/pods-ai/actions/workflows/generate_model_comparison.yml in a browser, click the "Run workflow" dropdown, select the branch to use in "Use workflow from" and click "Run workflow". Results are committed to the selected branch, except that selecting `main` commits them to `update-model-comparison`. The workflow compares `orcahello`, `oldpodsai`, and `podsai` in parallel, saves `model-comparison-<model>.txt` for each model, and builds a combined `README.md`. This will take a couple of hours to run. Don't proceed further unless the F1 improves.
+9. Generate a model comparison as follows. Go to https://github.com/orcasound/pods-ai/actions/workflows/generate_model_comparison.yml in a browser, click the "Run workflow" dropdown, select the branch to use in "Use workflow from" and click "Run workflow". Results are committed to the selected branch, except that selecting `main` commits them to `update-model-comparison`. The workflow compares `orcahello`, `oldpodsai`, `podsai`, and `mcd` in parallel, saves `model-comparison-<model>.txt` for each model, and builds a combined `README.md`. This will take a couple of hours to run. Don't proceed further unless the F1 improves.
 10. Generate a pull request with the changes
 11. Once the pull request is merged, add another tag to the main branch such as
    `LiveInferenceSystem.v1.4.0` (bumping the version from the most recent such tag).
@@ -142,7 +142,7 @@ You can instead train a model locally:
 
 Active scripts in `evaluation` include:
 
-- [**compare_models.py**](docs/compare-models.md): Evaluates and compares orcahello, podsai (latest), and oldpodsai (deployed) models
+- [**compare_models.py**](docs/compare-models.md): Evaluates and compares orcahello, podsai (latest), oldpodsai (deployed), and mcd models
   on the test set loaded from `output/csv/testing_60s_samples.csv` and downloaded by `download_wavs.py`.
   Abiotic samples accept water, vessel, jingle, and hum predictions as correct.
   Reports correct identifications, false positives, false negatives, and average prediction time for each model.
@@ -214,6 +214,8 @@ flowchart TD;
 
     wav-->trainPodsaiModel-->podsaiModel;
 
+    mcdModel[(HuggingFace aibatchelor22/mcd-v2)];
+    mcdModel-->compareModels;
     podsaiModel-->compareModels;
     testingSamples-->compareModels;
     testingWav-->compareModels;

@@ -256,7 +256,7 @@ class DummyModelInference(ModelInference):
 
 def get_model_inference(model_path: Optional[str] = None, model_type: str = "podsai",
                         **kwargs) -> ModelInference:
-    """Create a model inference instance for PODS-AI, OrcaHello, or tests."""
+    """Create a model inference instance for PODS-AI, MCD, OrcaHello, or tests."""
     if model_type == "dummy":
         return DummyModelInference(model_path)
     elif model_type == "podsai":
@@ -302,6 +302,35 @@ def get_model_inference(model_path: Optional[str] = None, model_type: str = "pod
         from models.podsai.podsai_inference import get_podsai_inference
 
         return get_podsai_inference(model_path, **kwargs)
+    elif model_type == "mcd":
+        if model_path is None:
+            raise ValueError(
+                "model_path is required for mcd model type. "
+                "Provide a standalone local checkpoint directory or Hugging Face model ID."
+            )
+        if isinstance(model_path, str) and model_path.lower().endswith(".onnx"):
+            raise ValueError(
+                "ONNX inference is not supported for mcd "
+                "models; use a checkpoint directory or Hugging Face repository ID"
+            )
+        inference_path = kwargs.pop("inference_path", "reference")
+        if inference_path == "compact-crop":
+            from models.mcd.mcd_inference_full_spectrogram import (
+                get_full_spectrogram_mcd_inference,
+            )
+
+            return get_full_spectrogram_mcd_inference(
+                model_path, **kwargs
+            )
+        if inference_path != "reference":
+            raise ValueError(
+                "mcd inference_path must be 'compact-crop' or 'reference'"
+            )
+        from models.mcd.mcd_inference import (
+            get_mcd_inference,
+        )
+
+        return get_mcd_inference(model_path, **kwargs)
     elif model_type == "orcahello":
         # OrcaHello SRKW detector using new inference pipeline.
         # Defaults to orcasound/orcahello-srkw-detector-v1 on HuggingFace Hub.
@@ -321,5 +350,6 @@ def get_model_inference(model_path: Optional[str] = None, model_type: str = "pod
     raise ValueError(
         f"Unknown model type: {model_type}. "
         "Supported types: 'dummy' (for testing), 'podsai' (for PODS-AI audio-classification models), "
-        "and 'orcahello' (for OrcaHello SRKW detector)."
+        "'mcd' (for the Multispecies Cetacean Detector V2), and "
+        "'orcahello' (for OrcaHello SRKW detector)."
     )

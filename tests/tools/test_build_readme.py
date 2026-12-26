@@ -147,7 +147,7 @@ def test_combine_model_comparisons_rejects_inconsistent_format(replacement):
 
 def test_main_reads_all_model_files_and_writes_readme(tmp_path, monkeypatch):
     repository_root = tmp_path / "repository"
-    source_path = repository_root / "src" / "build-readme.py"
+    source_path = repository_root / "tools" / "build-readme.py"
     source_path.parent.mkdir(parents=True)
     template = "# README\n\n<!-- MODEL_COMPARISON -->\n"
     (repository_root / "README.md.template").write_text(template, encoding="utf-8")
@@ -165,6 +165,19 @@ def test_main_reads_all_model_files_and_writes_readme(tmp_path, monkeypatch):
     assert (repository_root / "README.md").read_text(encoding="utf-8") == (
         render_readme(template, combine_model_comparisons(comparisons))
     )
+
+    optional = model_comparison("mcd")
+    (repository_root / "model-comparison-mcd.txt").write_text(
+        optional, encoding="utf-8"
+    )
+    main()
+    assert (repository_root / "README.md").read_text(encoding="utf-8") == (
+        render_readme(
+            template,
+            combine_model_comparisons([*comparisons, optional]),
+        )
+    )
+
     (repository_root / "model-comparison-podsai.txt").unlink()
     with pytest.raises(FileNotFoundError):
         main()
