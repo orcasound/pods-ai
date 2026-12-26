@@ -190,7 +190,8 @@ may already have completed evaluation.
    drive letter is treated as a missing local path and rejected before loading.
 3. A value ending in `.onnx` is treated as a local ONNX file. If it does not
    exist, evaluation reports `ONNX file not found`; it is not interpreted as a
-   Hugging Face repository ID.
+   Hugging Face repository ID. A value with a local path prefix, such as `./`,
+   `~/`, or `/`, fails earlier with `local custom model path does not exist`.
 4. Other missing values are passed to the Hugging Face loader as repository
    IDs. `--custom-model-revision` is forwarded for these values; it is ignored
    for local paths.
