@@ -38,10 +38,9 @@ when it exists would avoid the discrepancy for such audio, but if the discrepanc
 time, then the bouts interface will be inconsistent in that it would show the correct time for some audio
 and the incorrect time for other audio.
 
-The URIs in the csv files in this repository go to the Orcasite bouts interface and so
-are intentionally off by 2 seconds.  That is, the URIs do not use the detection time, they show "Orcasite" time.
-The `StartTimestamp` column in `training_3s_samples.csv` and `testing_60s_samples.csv` uses the corrected
-start time. It is 2 seconds later than the timestamp in its Orcasite URI.
+In `training_3s_samples.csv` and `testing_60s_samples.csv`, Orcasite bouts URIs use the time
+expected by the Orcasite player. For these rows, the corrected `StartTimestamp` is 2 seconds
+later than the timestamp in the URI.
 
 The `StartTimestamp` column in `dclde_60s_samples.csv` and `dclde_test_60s_samples.csv`
 stores a nominal start marker derived from the DCLDE source filename. Legacy chunks can share a
