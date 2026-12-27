@@ -43,13 +43,12 @@ are intentionally off by 2 seconds.  That is, the URIs do not use the detection 
 The `StartTimestamp` column in `training_3s_samples.csv` and `testing_60s_samples.csv` uses the corrected
 start time. It is 2 seconds later than the timestamp in its Orcasite URI.
 
-The `dclde_60s_samples.csv` and `dclde_test_60s_samples.csv` manifests instead retain the start time
-encoded by each DCLDE source recording's filename. Their URIs point directly to the corresponding
-Google Cloud Storage objects, rather than to Orcasite, so neither the Orcasite two-second offset nor an
-OrcaHello detection timestamp is used. In `dclde_test_60s_samples.csv`, this value is stored in the
-`Timestamp` column; it identifies a time of or a time near the start of the full source recording, not an annotation within that
-recording. The `_PST` suffix in that manifest follows its legacy Pacific-time naming convention and is
-not intended to override daylight-saving time in the source date.
+The `StartTimestamp` column in `dclde_60s_samples.csv` and `dclde_test_60s_samples.csv`
+stores a nominal start marker derived from the DCLDE source filename. Legacy chunks can share a
+filename-derived marker, so use the URI to identify the source audio object. DCLDE URIs point
+directly to Google Cloud Storage and use no Orcasite two-second offset or OrcaHello detection time.
+The timestamp suffix identifies the Pacific time offset for the row: `_PDT` is UTC−07:00 and
+`_PST` is UTC−08:00. All 47 rows in the current DCLDE test manifest use `_PDT`.
 
 The download APIs use corrected recording times directly; Orcasite URI generation still subtracts the
 two-second offset.
