@@ -5,6 +5,7 @@ The ongoing sample CSVs are:
 - `output/csv/training_3s_samples.csv`
 - `output/csv/testing_60s_samples.csv`
 - `output/csv/dclde_60s_samples.csv`
+- `output/csv/dclde_test_60s_samples.csv` (the held-out OrcaSound DCLDE subset for MCD V3)
 
 These files can be updated manually by editing rows directly, or via scripts (for example
 `add_samples.py`, `process_false_positives.py`, and `process_false_negatives.py`).
@@ -12,9 +13,17 @@ These files can be updated manually by editing rows directly, or via scripts (fo
 The columns are as follows:
 
 * Category: The model category (e.g., resident, transient, humpback, etc.) according to a trained human moderator.
-* NodeName: The unique node name (e.g., rpi_andrews_bay)
-* StartTimestamp: For `training_3s_samples.csv` and `testing_60s_samples.csv`, the corrected start time of the audio sample in the node's time zone, in the form YYYY_MM_DD_HH_MM_SS_TZ (e.g., 2026_07_09_07_13_36_PST). Orcasite URIs in these manifests are 2 seconds earlier than the corrected timestamp. The DCLDE manifest retains its source timestamps and URI semantics.
-* URI: A URI where a human can listen to the audio.  The URI must contain a variation of the non-"rpi_" portion of the NodeName, either with underscores ("andrews_bay") or hyphens ("andrews-bay") somewhere in the URI path.
+* NodeName: The hydrophone node name (e.g., `rpi_andrews_bay`). Legacy rows in the DCLDE
+  manifests may use a composite identifier such as `dclde_orcasound_lab_1562337136_0017`,
+  which combines the dataset and source filename stem to distinguish recordings that share a
+  nominal start marker.
+* StartTimestamp: For `training_3s_samples.csv` and `testing_60s_samples.csv`, the corrected
+  start time in the node's time zone, in the form `YYYY_MM_DD_HH_MM_SS_TZ`. For the DCLDE
+  manifests, this is a nominal marker derived from the source filename. See
+  [Timestamps](../timestamps.md) for the offset rules.
+* URI: A link to the audio. Orcasite bouts URIs include the node's site slug (e.g.,
+  `andrews-bay`). DCLDE URIs point directly to the source audio objects in Google Cloud Storage
+  and identify the recording even when multiple files share a nominal start marker.
 * Description: Comments provided by a trained human moderator.
 * Notes: fp_machine_only if the sample came from a set of (typically false positives) AI detections, tp_human_only if the sample came from a set of human positives (thus false negatives for AI models), or tp_both if the sample was correctly detected by both humans and AI.
 * Confidence: The confidence of an AI model at the time.  A value of 100 can be used in the absence of any other information.
