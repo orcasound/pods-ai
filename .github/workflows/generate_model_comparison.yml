@@ -16,6 +16,8 @@ jobs:
   compare:
     if: github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
+    env:
+      WAV_WORKTREE_DIR: ${{ runner.temp }}/model-comparison
     strategy:
       fail-fast: false
       matrix:
@@ -67,19 +69,56 @@ jobs:
       - name: Install Python dependencies
         run: pip install -r requirements.txt
 
-      - name: Download testing WAV files
+      - name: Download the Orcasound and held-out DCLDE testing WAVs
         run: |
-          cat > /tmp/empty_training_3s_samples.csv <<'CSV'
-          WAV,Category,Node,StartTimestamp,Duration,Location,Latitude,Longitude,Model,Site,Notes,Tags
-          CSV
+          testing_manifest=output/csv/testing_60s_samples.csv
+          dclde_manifest=output/csv/dclde_test_60s_samples.csv
+          for manifest in "$testing_manifest" "$dclde_manifest"; do
+            if [ ! -s "$manifest" ]; then
+              echo "::error::Required test manifest is missing or empty: $manifest"
+              exit 1
+            fi
+          done
+          mkdir -p "$WAV_WORKTREE_DIR"
+          empty_training="$WAV_WORKTREE_DIR/empty_training_3s_samples.csv"
+          printf '%s\n' 'Category,NodeName,StartTimestamp,URI,Description,Notes,Confidence' > "$empty_training"
           python tools/download_wavs.py \
-            --training-csv-path /tmp/empty_training_3s_samples.csv \
-            --testing-csv-path output/csv/testing_60s_samples.csv
+            --training-csv-path "$empty_training" \
+            --testing-csv-path "$testing_manifest" \
+            --dclde-manifest "$dclde_manifest"
+
+          python - "$WAV_WORKTREE_DIR/output/testing-wav" "$testing_manifest" "$dclde_manifest" <<'PY'
+          import sys
+          from pathlib import Path
+
+          from tools.download_wavs import _get_relative_wav_path, parse_csv
+
+          wav_root = Path(sys.argv[1])
+          expected = set()
+          for manifest in map(Path, sys.argv[2:]):
+              rows = parse_csv(manifest)
+              if not rows:
+                  raise SystemExit(f"No test rows in {manifest}")
+              for row in rows:
+                  relative_path = _get_relative_wav_path(row)
+                  if relative_path in expected:
+                      raise SystemExit(f"Duplicate test WAV path: {relative_path}")
+                  expected.add(relative_path)
+          actual = {path.relative_to(wav_root) for path in wav_root.glob("*/*.wav")
+                    if path.is_file() and path.stat().st_size}
+          if actual != expected:
+              missing = sorted(expected - actual)
+              extra = sorted(actual - expected)
+              raise SystemExit(f"Test WAV set mismatch: {len(missing)} missing ({missing[:5]}), "
+                               f"{len(extra)} extra ({extra[:5]})")
+          print(f"Verified {len(actual)} test WAVs")
+          PY
 
       - name: Generate model comparison results
         run: |
           set -o pipefail
-          python evaluation/compare_models.py --models ${{ matrix.model }} | tee model-comparison-${{ matrix.model }}.txt
+          python evaluation/compare_models.py --models ${{ matrix.model }} \
+            --wav-dir "$WAV_WORKTREE_DIR/output/testing-wav" | tee model-comparison-${{ matrix.model }}.txt
 
       - name: Upload model comparison
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
