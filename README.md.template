@@ -103,18 +103,19 @@ To have GitHub train a new model from the latest `main` branch:
 1. Go to https://github.com/orcasound/pods-ai/actions/workflows/train_model.yml in a browser.
 2. Open the "Run workflow" dropdown and click "Run workflow".  The process will take around 3 hours.
 3. Add a tag to the main branch such as "model-20260905" if the date is Sept. 5, 2026.
-4. Once the workflow completes, a new model will appear on [HuggingFace](https://huggingface.co/davethaler/whale-call-detector).
-5. From HuggingFace, click the [Files](https://huggingface.co/davethaler/whale-call-detector/tree/main) tab.
-6. Get the SHA hash of the latest commit, which will be a long string like `36620370fd59c8a70f9b7be6060d4f40717e796d`.    This can be found by clicking the short prefix to the right of "Model save", just above the list of files, and copying it from the path in the address bar.
-7. Update the SHA commit to the latest version in `models/podsai/model_revisions.py`:
+4. Once the workflow completes, a new model will appear on [HuggingFace](https://huggingface.co/davethaler/whale-call-detector).  Look at the [Training Results](https://huggingface.co/davethaler/whale-call-detector#training-results) table, and find the `Step` value of the epoch with the highest F1.
+5. From HuggingFace, click the [Files and versions](https://huggingface.co/davethaler/whale-call-detector/tree/main) tab.
+6. Click on the checkpoint folder suffixed with the Step value found in step 4 above.
+7. Get the SHA hash, which will be a long string like `36620370fd59c8a70f9b7be6060d4f40717e796d`.    This can be found by clicking the short hex prefix on the right just above the list of files, and copying it from the path in the address bar.
+8. In `models/podsai/model_revisions.py`, update `PREVIOUS_PODSAI_MODEL_REVISION` to be the old value of `LATEST_PODSAI_MODEL_REVISION`, and then update `LATEST_PODSAI_MODEL_REVISION` to the SHA hash found in step 7 above.  E.g.,
    ```
    models/podsai/model_revisions.py:LATEST_PODSAI_MODEL_REVISION = "36620370fd59c8a70f9b7be6060d4f40717e796d"
    ```
    The Docker image reads this same revision from that file.
-8. Push the changes to a separate branch in the main repository.
-9. Generate a model comparison as follows. Go to https://github.com/orcasound/pods-ai/actions/workflows/generate_model_comparison.yml in a browser, click the "Run workflow" dropdown, select the branch to use in "Use workflow from" and click "Run workflow". Results are committed to the selected branch, except that selecting `main` commits them to `update-model-comparison`. The workflow compares `orcahello`, `oldpodsai`, and `podsai` in parallel, saves `model-comparison-<model>.txt` for each model, and builds a combined `README.md`. This will take a couple of hours to run. Don't proceed further unless the F1 improves.
-10. Generate a pull request with the changes
-11. Once the pull request is merged, add another tag to the main branch such as
+9. Push the changes to a separate branch in the main repository.
+10. Generate a model comparison as follows. Go to https://github.com/orcasound/pods-ai/actions/workflows/generate_model_comparison.yml in a browser, click the "Run workflow" dropdown, select the branch to use in "Use workflow from" and click "Run workflow". Results are committed to the selected branch, except that selecting `main` commits them to `update-model-comparison`. The workflow compares `orcahello`, `oldpodsai`, and `podsai` in parallel, saves `model-comparison-<model>.txt` for each model, and builds a combined `README.md`. This will take a couple of hours to run. Don't proceed further unless the F1 improves.
+11. Generate a pull request with the changes
+12. Once the pull request is merged, add another tag to the main branch such as
    `LiveInferenceSystem.v1.4.0` (bumping the version from the most recent such tag).
     This will cause the
     [LiveInferenceSystem-deploy.yaml](.github/workflows/LiveInferenceSystem-deploy.yaml)
@@ -122,13 +123,13 @@ To have GitHub train a new model from the latest `main` branch:
     The release version is also appended to the model ID recorded with detections,
     e.g., `davethaler/whale-call-detector-v1.4.0`. Local runs without release metadata
     continue to use the unversioned model ID.
-12. Once that succeeds, update the `LiveInferenceSystem/deploy/<slug>.yaml` files to
+13. Once that succeeds, update the `LiveInferenceSystem/deploy/<slug>.yaml` files to
     reference the new image.  For example:
     ```
     image: orcaconservancycr.azurecr.io/pods-ai-live-inference-system:09-05-2026.v1.4.0
     ```
-13. Generate a pull request with those changes.
-14. Once that pull request merges, apply the config, e.g., `kubectl apply -f deploy/andrews-bay.yaml` from the
+14. Generate a pull request with those changes.
+15. Once that pull request merges, apply the config, e.g., `kubectl apply -f deploy/andrews-bay.yaml` from the
     `LiveInferenceSystem` directory.  See [AzurePlaybook.md](https://github.com/orcasound/orcahello/blob/main/InferenceSystem/AzurePlaybook.md) for troubleshooting guidance if needed.
 
 You can instead train a model locally:
@@ -249,3 +250,22 @@ Set the `AZURE_COSMOS_CONNECTIONSTRING` environment variable to the connection s
 Azure Cosmos DB account.
 
 The app reads `output/csv/training_3s_samples.csv` and `output/csv/testing_60s_samples.csv`, and uses WAVs under `output/wav` and `output/testing-wav`. To run it against a repository checkout elsewhere, pass that checkout’s path after `--`.
+
+## Azure Configuration Setup
+
+The `kubectl` commands require AKS configuration files locally.  To set this up, do the following:
+
+1. Install the Azure CLI with:
+```
+winget install --exact --id Microsoft.AzureCLI
+```
+2. Log into AKS:
+```
+az login
+```
+
+3. Get credentials:
+```
+az aks get-credentials --resource-group LiveSRKWNotificationSystem --name inference-system-AKS
+```
+This will create your `%HOMEPATH%\.kube\config` file.
