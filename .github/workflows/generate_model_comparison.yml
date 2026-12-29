@@ -16,8 +16,6 @@ jobs:
   compare:
     if: github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
-    env:
-      WAV_WORKTREE_DIR: ${{ runner.temp }}/model-comparison
     strategy:
       fail-fast: false
       matrix:
@@ -70,6 +68,8 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Download the Orcasound and held-out DCLDE testing WAVs
+        env:
+          WAV_WORKTREE_DIR: ${{ runner.temp }}/model-comparison
         run: |
           testing_manifest=output/csv/testing_60s_samples.csv
           dclde_manifest=output/csv/dclde_test_60s_samples.csv
@@ -115,6 +115,8 @@ jobs:
           PY
 
       - name: Generate model comparison results
+        env:
+          WAV_WORKTREE_DIR: ${{ runner.temp }}/model-comparison
         run: |
           set -o pipefail
           python evaluation/compare_models.py --models ${{ matrix.model }} \
