@@ -350,6 +350,6 @@ def get_model_inference(model_path: Optional[str] = None, model_type: str = "pod
     raise ValueError(
         f"Unknown model type: {model_type}. "
         "Supported types: 'dummy' (for testing), 'podsai' (for PODS-AI audio-classification models), "
-        "'mcd' (for the Multispecies Cetacean Detector V2), and "
+        "'mcd' (for the Multispecies Cetacean Detector), and "
         "'orcahello' (for OrcaHello SRKW detector)."
     )

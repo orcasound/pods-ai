@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (c) PODS-AI contributors
 # SPDX-License-Identifier: MIT
-"""Fast full-spectrogram inference for MCD V2.
+"""Fast full-spectrogram inference for MCD.
 
 The reference backend computes one AST feature representation per overlapping
 three-second waveform window. This backend applies deterministic waveform
@@ -59,7 +59,7 @@ def _frame_index_for_sample(
 
 
 class FullSpectrogramMCDInference(MCDInference):
-    """V2 predictor using one fbank calculation per source recording."""
+    """MCD predictor using one fbank calculation per source recording."""
 
     def __init__(
         self,
@@ -400,5 +400,5 @@ class FullSpectrogramMCDInference(MCDInference):
 def get_full_spectrogram_mcd_inference(
     model_path: str, **kwargs: Any
 ) -> FullSpectrogramMCDInference:
-    """Construct the compact-crop MCD V2 inference backend."""
+    """Construct the compact-crop MCD inference backend."""
     return FullSpectrogramMCDInference(model_path, **kwargs)

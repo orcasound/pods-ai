@@ -5,7 +5,7 @@ The ongoing sample CSVs are:
 - `output/csv/training_3s_samples.csv`
 - `output/csv/testing_60s_samples.csv`
 - `output/csv/dclde_60s_samples.csv`
-- `output/csv/dclde_test_60s_samples.csv` (the held-out OrcaSound DCLDE subset for MCD V3)
+- `output/csv/dclde_test_60s_samples.csv` (the held-out OrcaSound DCLDE subset for MCD evaluation)
 
 These files can be updated manually by editing rows directly, or via scripts (for example
 `add_samples.py`, `process_false_positives.py`, and `process_false_negatives.py`).

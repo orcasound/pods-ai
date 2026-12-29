@@ -275,7 +275,7 @@ flowchart TD;
 
     wav-->trainPodsaiModel-->podsaiModel;
 
-    mcdModel[(HuggingFace aibatchelor22/mcd-v2)];
+    mcdModel[(MCD checkpoint on Hugging Face)];
     mcdModel-->compareModels;
     podsaiModel-->compareModels;
     testingSamples-->compareModels;

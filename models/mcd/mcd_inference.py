@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (c) PODS-AI contributors
 # SPDX-License-Identifier: MIT
-"""Inference backend for the MCD V2 AST model.
+"""AST inference backend for the Multispecies Cetacean Detector (MCD).
 
 The checkpoint contains a shared AST backbone and three heads: a known-whale
 trigger, a source/species classifier, and a killer-whale ecotype classifier.
@@ -274,7 +274,7 @@ def _load_metadata(directory: Path) -> dict[str, Any]:
     path = directory / "multispecies_cetacean_config.json"
     if not path.is_file():
         raise FileNotFoundError(
-            f"{path} is required; this is not an MCD V2 checkpoint"
+            f"MCD checkpoints require {path}"
         )
     metadata = json.loads(path.read_text(encoding="utf-8"))
     expected = {
@@ -445,7 +445,7 @@ def aggregate_probabilities(
 
 
 class MCDInference(ModelInference):
-    """Predictor for a complete, standalone MCD V2 checkpoint."""
+    """Predictor for a standalone MCD checkpoint."""
 
     def __init__(
         self,
@@ -615,5 +615,5 @@ class MCDInference(ModelInference):
 def get_mcd_inference(
     model_path: str, **kwargs: Any
 ) -> MCDInference:
-    """Construct an MCD V2 inference backend."""
+    """Construct an MCD inference backend."""
     return MCDInference(model_path, **kwargs)

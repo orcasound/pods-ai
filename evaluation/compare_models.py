@@ -851,7 +851,7 @@ def main() -> int:
         metavar="PATH_OR_HF_ID",
         help=(
             "Standalone MCD checkpoint directory or Hugging Face repository ID. "
-            f"Defaults to {DEFAULT_MCD_MODEL_ID} when mcd is in --models; "
+            "Uses the default MCD checkpoint when mcd is in --models; "
             "providing this option automatically adds mcd to --models."
         ),
     )
