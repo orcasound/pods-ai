@@ -439,11 +439,16 @@ def test_main_can_select_reference_mcd_inference(tmp_path):
         assert main() == 0
 
     assert load_model.call_args.kwargs["inference_path"] == "reference"
+    assert load_model.call_args.kwargs["model_revision"] is None
 
 
-def test_main_uses_default_mcd_model_path(tmp_path):
-    """Selecting MCD without an override loads the stable default checkpoint."""
-    from evaluation.compare_models import DEFAULT_MCD_MODEL_ID, ModelResult, main
+@pytest.mark.parametrize("explicit_path", [False, True])
+@pytest.mark.parametrize("revision_override", [None, "abc123"])
+def test_main_uses_default_mcd_checkpoint(tmp_path, explicit_path, revision_override):
+    """The built-in checkpoint uses its pin unless a revision is supplied."""
+    from evaluation.compare_models import (
+        DEFAULT_MCD_MODEL_ID, DEFAULT_MCD_MODEL_REVISION, ModelResult, main,
+    )
 
     wav_dir = tmp_path / "testing-wav"
     _make_wav(wav_dir, "resident")
@@ -452,6 +457,10 @@ def test_main_uses_default_mcd_model_path(tmp_path):
         "--wav-dir", str(wav_dir),
         "--models", "mcd",
     ]
+    if explicit_path:
+        args.extend(["--mcd-model-path", DEFAULT_MCD_MODEL_ID])
+    if revision_override is not None:
+        args.extend(["--mcd-model-revision", revision_override])
     model = type("Model", (), {"predict": lambda self, _: {}})()
     with patch.object(sys, "argv", args), \
          patch("evaluation.compare_models.get_model_inference", return_value=model) as load_model, \
@@ -459,6 +468,9 @@ def test_main_uses_default_mcd_model_path(tmp_path):
         assert main() == 0
 
     assert load_model.call_args.kwargs["model_path"] == DEFAULT_MCD_MODEL_ID
+    assert load_model.call_args.kwargs["model_revision"] == (
+        revision_override or DEFAULT_MCD_MODEL_REVISION
+    )
 
 
 def test_main_rejects_mcd_config_when_mcd_not_selected(tmp_path, capsys):

@@ -25,7 +25,7 @@ python evaluation/compare_models.py [options]
 | `--custom-model-path PATH_OR_HF_ID` | Local custom model file/directory, PODS-AI-compatible ONNX file, or Hugging Face repository ID. Required when `custom` is in `--models`; supplying it without `custom` adds `custom` automatically. |
 | `--custom-model-revision REVISION` | Optional revision for a custom Hugging Face model. Ignored for local paths. |
 | `--mcd-model-path PATH_OR_HF_ID` | Standalone MCD checkpoint directory or Hugging Face repository ID. Supplying this option without `mcd` in `--models` adds it automatically. |
-| `--mcd-model-revision REVISION` | Optional revision for an MCD Hugging Face model. Ignored for local directories. |
+| `--mcd-model-revision REVISION` | Optional revision for an MCD Hugging Face model. The default checkpoint uses a pinned revision unless explicitly overridden. Ignored for local directories. |
 | `--mcd-inference-path {compact-crop,reference}` | MCD feature-extraction implementation. Default: `compact-crop`. |
 | `--mcd-aggregation-config JSON_PATH` | Optional JSON file that overrides the built-in MCD aggregation operating point. |
 | `--orcahello-model-path PATH_OR_HF_ID` | OrcaHello model path, PODS-AI-compatible ONNX file, or Hub ID. Default: `orcasound/orcahello-srkw-detector-v1`. |

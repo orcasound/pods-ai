@@ -62,6 +62,7 @@ SUMMARY_LABELS = [
 MATRIX_CELL_PADDING = 2
 PODSAI_MODEL_ID = "davethaler/whale-call-detector"
 DEFAULT_MCD_MODEL_ID = "aibatchelor22/mcd-v2"
+DEFAULT_MCD_MODEL_REVISION = "97cda7623c0840d329b4816b6b8718fb2fb1d473"
 
 # Maps user-facing model names to inference backends. oldpodsai reuses podsai
 # inference with a different pinned model revision.
@@ -1081,6 +1082,8 @@ def main() -> int:
                 args.mcd_model_path
             )
             args.mcd_model_path = mcd_path
+            if mcd_path == DEFAULT_MCD_MODEL_ID and args.mcd_model_revision is None:
+                args.mcd_model_revision = DEFAULT_MCD_MODEL_REVISION
         model_specs = [
             (display_name, inference_type, custom_path if display_name == "custom" else None)
             for display_name, inference_type, _ in parsed_models
