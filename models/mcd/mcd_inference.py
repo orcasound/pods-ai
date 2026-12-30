@@ -101,6 +101,7 @@ class AggregationConfig:
     resident_min_windows: int = 3
     transient_min_windows: int = 1
     smoothing: bool = False
+    aggregation_mode: str = "window-count"
 
     @classmethod
     def from_mapping(cls, values: Optional[Mapping[str, Any]]) -> "AggregationConfig":
@@ -111,6 +112,30 @@ class AggregationConfig:
             raise ValueError("aggregation configuration must be a mapping")
         else:
             source = values
+        # Accept the event-voting settings emitted by the validation tuner.
+        if source.get("aggregation_mode") == "event-voting" and "window_score_config" in source:
+            event_rules = {
+                "max_adjacent_windows_per_event": 2,
+                "windows_per_required_event": 10,
+                "max_required_events": 2,
+            }
+            expected_keys = set(event_rules) | {"aggregation_mode", "shared_cutoff", "window_score_config"}
+            if set(source) != expected_keys or any(
+                type(source[key]) is not int or source[key] != expected
+                for key, expected in event_rules.items()
+            ):
+                raise ValueError("Unsupported event-voting settings exported by tuner")
+            window_config = source["window_score_config"]
+            if not isinstance(window_config, Mapping):
+                raise ValueError("window_score_config must be a mapping")
+            cutoff = source["shared_cutoff"]
+            source = {
+                **window_config,
+                "aggregation_mode": "event-voting",
+                "humpback_threshold": cutoff,
+                "resident_threshold": cutoff,
+                "transient_threshold": cutoff,
+            }
         known_fields = {item.name for item in fields(cls)}
         unknown_fields = sorted(set(source) - known_fields)
         if unknown_fields:
@@ -143,6 +168,12 @@ class AggregationConfig:
             raise ValueError("trigger_combination must be gate or product")
         if self.ecotype_mode not in {"srkw_tkw_conditional", "raw"}:
             raise ValueError("ecotype_mode must be srkw_tkw_conditional or raw")
+        if self.aggregation_mode not in ("window-count", "event-voting"):
+            raise ValueError("aggregation_mode must be window-count or event-voting")
+        if self.aggregation_mode == "event-voting" and not (
+            self.humpback_threshold == self.resident_threshold == self.transient_threshold
+        ):
+            raise ValueError("event-voting requires a shared whale-score cutoff")
         if type(self.smoothing) is not bool:
             raise ValueError("smoothing must be a Boolean")
         for name in (
@@ -376,10 +407,36 @@ def score_windows(
     return scores, gates
 
 
+def _event_voting_candidates(
+    local_labels: list[str], scores: Mapping[str, np.ndarray],
+) -> dict[str, tuple[float, int]]:
+    """Give each winning class one vote per pair of adjacent positive windows."""
+    events: dict[str, list[list[float]]] = {label: [] for label in scores}
+    active: dict[str, list[float]] = {}
+    run_length = 0
+    for index, label in enumerate(local_labels):
+        if label == "other":
+            run_length = 0
+            continue
+        if run_length % 2 == 0:
+            active.clear()
+        if label not in active:
+            active[label] = []
+            events[label].append(active[label])
+        active[label].append(float(scores[label][index]))
+        run_length += 1
+    required = min(2, (len(local_labels) + 9) // 10)
+    return {
+        label: (float(np.mean([np.mean(event) for event in votes])), len(votes))
+        for label, votes in events.items()
+        if votes and len(votes) >= required
+    }
+
+
 def aggregate_probabilities(
     probabilities: Mapping[str, np.ndarray], config: AggregationConfig
 ) -> dict[str, Any]:
-    """Apply threshold-first local decisions and top-k clip aggregation."""
+    """Apply threshold-first local decisions and aggregate qualifying whale labels."""
     scores, gates = score_windows(probabilities, config)
     whale_likelihoods = probabilities["trigger"][:, TRIGGER_LABELS["known_whale"]]
     thresholds = {
@@ -392,45 +449,42 @@ def aggregate_probabilities(
         "resident": config.resident_min_windows,
         "transient": config.transient_min_windows,
     }
-    local_labels: list[str] = []
-    local_confidences: list[float] = []
-    for index in range(len(probabilities["trigger"])):
-        surviving = {
-            label: float(scores[label][index])
-            for label in thresholds
-            if bool(gates[label][index])
-            and float(scores[label][index]) >= thresholds[label]
-        }
-        if surviving:
-            label = max(surviving.items(), key=lambda item: item[1])[0]
-        else:
-            label = "other"
-        local_labels.append(label)
-        local_confidences.append(float(whale_likelihoods[index]))
-
-    candidates: dict[str, tuple[float, int]] = {}
-    class_aggregates: dict[str, float] = {}
-    for label, threshold in thresholds.items():
-        indices = np.flatnonzero(gates[label] & (scores[label] >= threshold))
-        if len(indices) < minimums[label]:
-            class_aggregates[label] = 0.0
-            continue
-        selected = indices[
-            np.argsort(scores[label][indices])[::-1]
-        ][: config.top_k]
-        aggregate = float(np.mean(scores[label][selected]))
-        class_aggregates[label] = aggregate
-        candidates[label] = (aggregate, len(indices))
-    if candidates:
+    local_confidences = [float(value) for value in whale_likelihoods]
+    if config.aggregation_mode == "event-voting":
+        labels = tuple(thresholds)
+        eligible = np.column_stack([np.where(gates[label], scores[label], -np.inf) for label in labels])
+        winners = eligible.argmax(axis=1)
+        positive = eligible.max(axis=1) >= config.humpback_threshold
+        local_labels = [labels[winner] if qualifies else "other"
+                        for winner, qualifies in zip(winners, positive)]
+        candidates = _event_voting_candidates(local_labels, scores)
         global_labels = sorted(
-            candidates,
-            key=lambda label: candidates[label],
-            reverse=True,
+            candidates, key=lambda label: (-candidates[label][1], -candidates[label][0], label)
         )
+    else:
+        local_labels = []
+        for index in range(len(whale_likelihoods)):
+            surviving = {
+                label: float(scores[label][index])
+                for label in thresholds
+                if bool(gates[label][index])
+                and float(scores[label][index]) >= thresholds[label]
+            }
+            local_labels.append(max(surviving, key=surviving.__getitem__, default="other"))
+        candidates = {}
+        for label, threshold in thresholds.items():
+            indices = np.flatnonzero(gates[label] & (scores[label] >= threshold))
+            if len(indices) < minimums[label]:
+                continue
+            selected = indices[np.argsort(scores[label][indices])[::-1]][: config.top_k]
+            aggregate = float(np.mean(scores[label][selected]))
+            candidates[label] = (aggregate, len(indices))
+        global_labels = sorted(candidates, key=lambda label: candidates[label], reverse=True)
+    class_aggregates = {label: candidates.get(label, (0.0, 0))[0] for label in thresholds}
+    if candidates:
         global_label = global_labels[0]
         global_confidence = candidates[global_label][0]
     else:
-        global_labels = []
         global_label, global_confidence = "other", 0.0
     maximum_whale_score = max(class_aggregates.values(), default=0.0)
     class_aggregates["other"] = float(np.clip(1.0 - maximum_whale_score, 0, 1))

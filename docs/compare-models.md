@@ -236,6 +236,16 @@ The top-k and support defaults are 2 and 1/3/1 windows, respectively.
 Checkpoint aggregation metadata or an explicit
 `--mcd-aggregation-config` file can override this operating point.
 
+The tuner also exports `selected_event_voting_settings.json`. Pass that file
+directly to `--mcd-aggregation-config` to evaluate event voting with either
+inference path. Each window casts a vote for its highest-scoring whale class
+that passes the MCD gates and shared score cutoff. Adjacent positive windows
+are grouped in pairs, with each class receiving at most one vote per pair.
+Each class needs one event per ten windows, rounded up and capped at two.
+All qualifying whale labels are returned. Event count determines their order,
+followed by mean event score and label name. `top_k` and the per-class
+minimum-window counts apply only to the default window-count mode.
+
 `compare_models.py` uses the deployment-oriented `compact-crop` inference path
 by default. It computes one full-recording spectrogram, slices overlapping
 feature windows from it, and crops the AST positional grid to the learned

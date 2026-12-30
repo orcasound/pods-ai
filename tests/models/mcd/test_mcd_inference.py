@@ -1,5 +1,6 @@
 """Unit tests for MCD inference and score aggregation."""
 
+from dataclasses import asdict
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -63,6 +64,37 @@ def test_aggregation_config_rejects_invalid_threshold():
     """Reject aggregation thresholds outside the probability range."""
     with pytest.raises(ValueError, match="between zero and one"):
         AggregationConfig.from_mapping({"trigger_threshold": 1.5})
+
+
+def test_event_voting_loads_tuner_export_and_returns_multiple_whale_labels():
+    """A pair gives one vote per winning class, even when the class changes."""
+    settings = {
+        "aggregation_mode": "event-voting",
+        "shared_cutoff": 0.5,
+        "window_score_config": asdict(AggregationConfig(ecotype_mode="raw")),
+        "max_adjacent_windows_per_event": 2,
+        "windows_per_required_event": 10,
+        "max_required_events": 2,
+    }
+    config = AggregationConfig.from_mapping(settings)
+    probabilities = {name: np.tile(values[0], (12, 1))
+                     for name, values in _probabilities().items()}
+    probabilities["ecotype"][[1, 3]] = [0.01, 0.04, 0.01, 0.01, 0.93]
+    probabilities["trigger"][4:] = [0.99, 0.01]
+
+    result = aggregate_probabilities(probabilities, config)
+    assert result["local_labels"][:4] == ["resident", "transient", "resident", "transient"]
+    assert result["global_labels"] == ["transient", "resident"]
+    assert result["global_label"] == "transient"
+
+    probabilities["trigger"][2:4] = [0.99, 0.01]
+    result = aggregate_probabilities(probabilities, config)
+    assert result["global_labels"] == []
+    assert result["global_label"] == "other"
+
+    settings["max_required_events"] = 3
+    with pytest.raises(ValueError, match="Unsupported event-voting settings"):
+        AggregationConfig.from_mapping(settings)
 
 
 @pytest.mark.parametrize("invalid_value", ["0.9", True, None])
