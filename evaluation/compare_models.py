@@ -61,8 +61,8 @@ SUMMARY_LABELS = [
 ]
 MATRIX_CELL_PADDING = 2
 PODSAI_MODEL_ID = "davethaler/whale-call-detector"
-DEFAULT_MCD_MODEL_ID = "aibatchelor22/mcd_v3_full_remote_pca_ecotype_balanced_orcasound_2ep_lr_1e5"
-DEFAULT_MCD_MODEL_REVISION = "0e8835a1bfd23700d563ce81c395ef035d73fe0a"
+DEFAULT_MCD_MODEL_ID = "aibatchelor22/mcd-v3"
+DEFAULT_MCD_MODEL_REVISION = "6ad21abf591e89932ac9210679f8c8e843883d0a"
 DEFAULT_MCD_AGGREGATION_CONFIG = {
     "aggregation_mode": "window-count",
     "trigger_threshold": 0.9,
