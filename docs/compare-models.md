@@ -228,13 +228,15 @@ supported for this multi-head backend. Because this model does not separate
 bird, human, vessel, jingle, and water, those categories are scored against its
 collapsed `other` output; the three whale categories remain class-aware.
 
-The default aggregation settings are the operating point selected on the held-out
-60-second validation set: product trigger combination; trigger threshold 0.20;
-KW/HW source thresholds 0.00/0.90; resident/transient ecotype thresholds
-0.25/0.60; and final humpback/resident/transient thresholds 0.10/0.70/0.50.
-The top-k and support defaults are 2 and 1/3/1 windows, respectively.
-Checkpoint aggregation metadata or an explicit
-`--mcd-aggregation-config` file can override this operating point.
+The default pinned checkpoint uses the shared score cutoff of `0.80` selected
+on the 60-second Orcasound validation set. It uses window-count aggregation,
+product trigger combination, a trigger threshold of `0.90`, KW/HW source
+thresholds of `0.50`/`0.25`, and conditional resident/transient ecotype
+thresholds of `0.70`/`0.50`. Top-k is `3`, with minimum support of `1`, `2`,
+and `2` windows for humpback, resident, and transient, respectively. Smoothing
+is disabled. Use `--mcd-aggregation-config` to override these settings. Other
+checkpoints and revisions use their metadata or the backend defaults unless a
+config is supplied.
 
 The tuner also exports `selected_event_voting_settings.json`. Pass that file
 directly to `--mcd-aggregation-config` to evaluate event voting with either

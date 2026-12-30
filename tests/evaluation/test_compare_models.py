@@ -442,12 +442,13 @@ def test_main_can_select_reference_mcd_inference(tmp_path):
     assert load_model.call_args.kwargs["model_revision"] is None
 
 
-@pytest.mark.parametrize("explicit_path", [False, True])
+@pytest.mark.parametrize("explicit_path,explicit_config", [(False, False), (True, False), (False, True)])
 @pytest.mark.parametrize("revision_override", [None, "abc123"])
-def test_main_uses_default_mcd_checkpoint(tmp_path, explicit_path, revision_override):
-    """The built-in checkpoint uses its pin unless a revision is supplied."""
+def test_main_uses_default_mcd_checkpoint(tmp_path, explicit_path, explicit_config, revision_override):
+    """Apply the tuned settings to the pinned checkpoint and honor explicit overrides."""
     from evaluation.compare_models import (
-        DEFAULT_MCD_MODEL_ID, DEFAULT_MCD_MODEL_REVISION, ModelResult, main,
+        DEFAULT_MCD_AGGREGATION_CONFIG, DEFAULT_MCD_MODEL_ID,
+        DEFAULT_MCD_MODEL_REVISION, ModelResult, main,
     )
 
     wav_dir = tmp_path / "testing-wav"
@@ -461,6 +462,10 @@ def test_main_uses_default_mcd_checkpoint(tmp_path, explicit_path, revision_over
         args.extend(["--mcd-model-path", DEFAULT_MCD_MODEL_ID])
     if revision_override is not None:
         args.extend(["--mcd-model-revision", revision_override])
+    if explicit_config:
+        config = tmp_path / "aggregation.json"
+        config.write_text('{"trigger_threshold": 0.5}', encoding="utf-8")
+        args.extend(["--mcd-aggregation-config", str(config)])
     model = type("Model", (), {"predict": lambda self, _: {}})()
     with patch.object(sys, "argv", args), \
          patch("evaluation.compare_models.get_model_inference", return_value=model) as load_model, \
@@ -471,6 +476,12 @@ def test_main_uses_default_mcd_checkpoint(tmp_path, explicit_path, revision_over
     assert load_model.call_args.kwargs["model_revision"] == (
         revision_override or DEFAULT_MCD_MODEL_REVISION
     )
+    if explicit_config:
+        assert load_model.call_args.kwargs["aggregation_config"] == {"trigger_threshold": 0.5}
+    elif revision_override is None:
+        assert load_model.call_args.kwargs["aggregation_config"] == DEFAULT_MCD_AGGREGATION_CONFIG
+    else:
+        assert "aggregation_config" not in load_model.call_args.kwargs
 
 
 def test_main_rejects_mcd_config_when_mcd_not_selected(tmp_path, capsys):

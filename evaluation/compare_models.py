@@ -61,8 +61,26 @@ SUMMARY_LABELS = [
 ]
 MATRIX_CELL_PADDING = 2
 PODSAI_MODEL_ID = "davethaler/whale-call-detector"
-DEFAULT_MCD_MODEL_ID = "aibatchelor22/mcd-v2"
-DEFAULT_MCD_MODEL_REVISION = "97cda7623c0840d329b4816b6b8718fb2fb1d473"
+DEFAULT_MCD_MODEL_ID = "aibatchelor22/mcd_v3_full_remote_pca_ecotype_balanced_orcasound_2ep_lr_1e5"
+DEFAULT_MCD_MODEL_REVISION = "0e8835a1bfd23700d563ce81c395ef035d73fe0a"
+DEFAULT_MCD_AGGREGATION_CONFIG = {
+    "aggregation_mode": "window-count",
+    "trigger_threshold": 0.9,
+    "trigger_combination": "product",
+    "ecotype_mode": "srkw_tkw_conditional",
+    "kw_source_threshold": 0.5,
+    "hw_source_threshold": 0.25,
+    "resident_ecotype_threshold": 0.7,
+    "transient_ecotype_threshold": 0.5,
+    "humpback_threshold": 0.8,
+    "resident_threshold": 0.8,
+    "transient_threshold": 0.8,
+    "top_k": 3,
+    "humpback_min_windows": 1,
+    "resident_min_windows": 2,
+    "transient_min_windows": 2,
+    "smoothing": False,
+}
 
 # Maps user-facing model names to inference backends. oldpodsai reuses podsai
 # inference with a different pinned model revision.
@@ -1241,6 +1259,11 @@ def main() -> int:
                                 "MCD aggregation config must contain a JSON object"
                             )
                         kwargs["aggregation_config"] = aggregation_config
+                    elif (
+                        effective_model_path == DEFAULT_MCD_MODEL_ID
+                        and effective_revision == DEFAULT_MCD_MODEL_REVISION
+                    ):
+                        kwargs["aggregation_config"] = DEFAULT_MCD_AGGREGATION_CONFIG.copy()
 
                 if is_onnx_format:
                     # Prefer an explicit extractor, then the configured PODS-AI model,
