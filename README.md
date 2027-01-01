@@ -13,20 +13,21 @@ A comparison between the latest [PODS-AI model](https://huggingface.co/davethale
 ```
 ================================================================================================================================
 Model Comparison Summary
-dataset_version: v1.0.0
-dataset_git_tag: TestingDataset.v1.0.0
+dataset_version: unversioned
 ================================================================================================================================
 Model           Variant         Evaluated   Correct  Accuracy      F1    RFP%    RFN%    TFP%    TFN%    HFP%    HFN%   Avg Time
 --------------------------------------------------------------------------------------------------------------------------------
-orcahello       default               844       718     85.1%   0.259   16.9%    9.9%    0.0%  100.0%    0.0%  100.0%      8.00s
-oldpodsai       default               844       776     91.9%   0.767    6.3%   17.4%    2.7%   20.7%    0.0%   26.7%     11.18s
-podsai          default               844       791     93.7%   0.787    7.5%   14.5%    0.7%   24.1%    0.0%   40.0%     11.67s
+orcahello       default               204        92     45.1%   0.135   63.0%   34.5%    0.0%  100.0%    0.0%  100.0%      4.27s
+oldpodsai       default               204       162     79.4%   0.745   24.0%   27.6%    4.6%   20.7%    0.0%   26.7%      9.43s
+podsai          default               204       171     83.8%   0.730   27.4%   25.9%    1.1%   24.1%    0.0%   40.0%      9.70s
+mcd             default               204       159     77.9%   0.644   19.2%   29.3%   16.0%    3.4%    4.8%   26.7%     10.38s
 ================================================================================================================================
 
 Definitions:
   Accuracy     = Correct / Evaluated
   Correct      = orcahello: resident vs other; oldpodsai/podsai/custom: category in prediction set
                  abiotic also accepts water, vessel, jingle, or hum
+                 mcd: exact whale class or collapsed non-whale 'other'
   F1           = macro F1 over humpback, resident, and transient classes that are present
   [R|T|H]FP%   = among non-[R|T|H] samples, fraction predicted as that class
   [R|T|H]FN%   = among actual samples of that class, fraction predicted as another class
@@ -35,42 +36,55 @@ Definitions:
 
 Confusion Matrix for orcahello default (rows=actual, cols=predicted):
                 other  resident     total
-    abiotic       486        10       496
+    abiotic        40         0        40
        bird         0        10        10
         hum         6         4        10
       human         0        10        10
    humpback         5        10        15
      jingle         0        14        14
-   resident        24       218       242
+   resident        20        38        58
   transient         2        27        29
      vessel         0         7         7
       water         1        10        11
 
 Confusion Matrix for oldpodsai default (rows=actual, cols=predicted):
                   bird      human   humpback     jingle   resident  transient     vessel      water      total
-    abiotic          0          0          0        276          3          0        212          5        496
+    abiotic          0          0          0         14          0          0         26          0         40
        bird          2          0          0          1          4          0          3          0         10
         hum          0          0          0          6          4          0          0          0         10
       human          0          8          0          1          0          1          0          0         10
    humpback          0          0         11          2          0          0          2          0         15
      jingle          0          0          0         14          0          0          0          0         14
-   resident          0          1          0         18        198          3         20          2        242
+   resident          0          1          0          5         41          1          8          2         58
   transient          0          0          0          0         15         12          2          0         29
      vessel          0          0          0          0          1          0          6          0          7
       water          0          0          0          3          0          0          5          3         11
 
 Confusion Matrix for podsai default (rows=actual, cols=predicted):
                   bird        hum      human   humpback     jingle   resident  transient     vessel      water      total
-    abiotic          0        187          0          0         55          6          0        215         33        496
+    abiotic          0         14          0          0          2          1          0         23          0         40
        bird          1          2          0          0          1          5          0          1          0         10
         hum          0          6          0          0          0          4          0          0          0         10
       human          0          0          8          0          1          0          1          0          0         10
    humpback          0          2          0          9          1          1          0          1          1         15
      jingle          0          0          0          0         13          1          0          0          0         14
-   resident          0         12          2          0          5        207          0         12          4        242
+   resident          0          2          2          0          2         43          0          5          4         58
   transient          0          1          0          0          0         18          9          1          0         29
      vessel          0          0          0          0          0          1          0          6          0          7
       water          0          1          0          0          2          0          0          4          4         11
+
+Confusion Matrix for mcd default (rows=actual, cols=predicted):
+              humpback      other   resident  transient      total
+    abiotic          0         40          0          0         40
+       bird          0          4          6          0         10
+        hum          1          6          1          2         10
+      human          6          2          0          2         10
+   humpback         10          4          1          0         15
+     jingle          0          9          3          2         14
+   resident          1         13         41          3         58
+  transient          0          1          6         22         29
+     vessel          0          7          0          0          7
+      water          0         11          0          0         11
 ```
 
 NOTE 1: The results above may be biased against models, compared to what would be expected on live
@@ -174,7 +188,7 @@ To have GitHub train a new model from the latest `main` branch:
    ```
    The Docker image reads this same revision from that file.
 9. Push the changes to a separate branch in the main repository.
-10. Generate a model comparison as follows. Go to https://github.com/orcasound/pods-ai/actions/workflows/generate_model_comparison.yml in a browser, click the "Run workflow" dropdown, select the branch to use in "Use workflow from" and click "Run workflow". Results are committed to the selected branch, except that selecting `main` commits them to `update-model-comparison`. The workflow compares `orcahello`, `oldpodsai`, and `podsai` in parallel, saves `model-comparison-<model>.txt` for each model, and builds a combined `README.md`. This will take a couple of hours to run. Don't proceed further unless the F1 improves.
+10. Generate a model comparison as follows. Go to https://github.com/orcasound/pods-ai/actions/workflows/generate_model_comparison.yml in a browser, click the "Run workflow" dropdown, select the branch to use in "Use workflow from" and click "Run workflow". Results are committed to the selected branch, except that selecting `main` commits them to `update-model-comparison`. The workflow compares `orcahello`, `oldpodsai`, `podsai`, and `mcd` in parallel, saves `model-comparison-<model>.txt` for each model, and builds a combined `README.md`. This will take a couple of hours to run. Don't proceed further unless the F1 improves.
 11. Generate a pull request with the changes
 12. Once the pull request is merged, add another tag to the main branch such as
    `LiveInferenceSystem.v1.4.0` (bumping the version from the most recent such tag).
@@ -204,7 +218,7 @@ You can instead train a model locally:
 
 Active scripts in `evaluation` include:
 
-- [**compare_models.py**](docs/compare-models.md): Evaluates and compares orcahello, podsai (latest), and oldpodsai (deployed) models
+- [**compare_models.py**](docs/compare-models.md): Evaluates and compares orcahello, podsai (latest), oldpodsai (deployed), and mcd models
   on the test set loaded from `output/csv/testing_60s_samples.csv` and downloaded by `download_wavs.py`.
   Abiotic samples accept water, vessel, jingle, and hum predictions as correct.
   Reports correct identifications, false positives, false negatives, and average prediction time for each model.
@@ -276,6 +290,8 @@ flowchart TD;
 
     wav-->trainPodsaiModel-->podsaiModel;
 
+    mcdModel[(MCD checkpoint on Hugging Face)];
+    mcdModel-->compareModels;
     podsaiModel-->compareModels;
     testingSamples-->compareModels;
     testingWav-->compareModels;

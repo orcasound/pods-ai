@@ -39,6 +39,9 @@
     <Compile Include="lib\orca_hls.py" />
     <Compile Include="lib\orcasite_feeds.py" />
     <Compile Include="models\model_inference.py" />
+    <Compile Include="models\mcd\mcd_inference.py" />
+    <Compile Include="models\mcd\mcd_inference_full_spectrogram.py" />
+    <Compile Include="tests\models\mcd\test_mcd_inference.py" />
     <Compile Include="models\run_inference.py" />
     <Compile Include="models\orcahello\orcahello_inference.py" />
     <Compile Include="models\podsai\LiveInferenceOrchestrator.py" />

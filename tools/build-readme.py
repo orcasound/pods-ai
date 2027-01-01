@@ -7,7 +7,8 @@ from pathlib import Path
 
 PLACEHOLDER = "<!-- MODEL_COMPARISON -->"
 SUMMARY_TITLE = "Model Comparison Summary"
-COMPARISON_MODELS = ("orcahello", "oldpodsai", "podsai")
+COMPARISON_MODELS = ("orcahello", "oldpodsai", "podsai",)
+OPTIONAL_COMPARISON_MODELS = ("mcd",)
 
 
 def extract_model_comparison(comparison_text: str) -> str:
@@ -81,11 +82,17 @@ def main() -> None:
     template_path = repository_root / "README.md.template"
     readme_path = repository_root / "README.md"
     template_text = template_path.read_text(encoding="utf-8")
+    comparison_models = list(COMPARISON_MODELS)
+    comparison_models.extend(
+        model
+        for model in OPTIONAL_COMPARISON_MODELS
+        if (repository_root / f"model-comparison-{model}.txt").is_file()
+    )
     comparison_text = combine_model_comparisons([
         (repository_root / f"model-comparison-{model}.txt").read_text(
             encoding="utf-8"
         )
-        for model in COMPARISON_MODELS
+        for model in comparison_models
     ])
     readme_path.write_text(
         render_readme(template_text, comparison_text),
